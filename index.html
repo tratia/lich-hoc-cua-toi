@@ -83,6 +83,36 @@ input,select,textarea{width:100%;min-width:0}
 input[type=checkbox]{width:18px;height:18px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .srow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.srow .ck{flex:0 0 92px;margin:0}.srow input[type=time]{width:auto;flex:1;min-width:96px;padding:4px 6px}.srow.off input{opacity:.4;pointer-events:none}
+/* Chủ đề màu pastel & hiệu ứng trang trí */
+:root[data-theme=mint]{--bg:#f2fbf7;--accent:#8ce0b8;--line:#2d5a47;--ink:#244a3a;--soft:#5e8a77}
+:root[data-theme=sky]{--bg:#f0f8ff;--accent:#94d2ff;--line:#2b4c6f;--ink:#223d5c;--soft:#5c7d9e}
+header svg{animation:hop 3s ease-in-out infinite;transform-origin:bottom center}
+@keyframes hop{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(-2deg)}}
+.theme-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.theme-bar button{padding:2px 9px;font-size:12px;box-shadow:none;border-radius:99px}
+.quote-pill{display:inline-block;background:var(--khac);border:2px solid var(--line);border-radius:99px;padding:3px 12px;font-size:12px;font-weight:800;margin-top:4px}
+/* Khung đồng hồ giờ thật & đếm giờ */
+.clock-panel{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.clock-box,.timer-box{display:flex;flex-direction:column;gap:8px;min-width:220px;flex:1}
+.clock-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.clock-row button{padding:2px 9px;font-size:12px;box-shadow:none;border-radius:99px}
+.clock-row button.active{background:var(--accent)}
+.clk-display{font:800 28px var(--fd);letter-spacing:1px;display:flex;align-items:center;gap:8px;min-height:64px}
+.clk-date{font-size:12px;color:var(--soft);font-weight:700}
+
+/* Kiểu 2: Pastel Card */
+.clk-card{background:var(--accent);border:2px solid var(--line);border-radius:16px;padding:6px 14px;display:inline-block}
+/* Kiểu 3: Analog */
+.analog{width:64px;height:64px;border:3px solid var(--line);border-radius:50%;position:relative;background:var(--bg);flex:none}
+.analog i{position:absolute;left:50%;bottom:50%;transform-origin:bottom center;background:var(--ink);border-radius:4px}
+.analog .hr{width:4px;height:16px;margin-left:-2px}
+.analog .mn{width:3px;height:22px;margin-left:-1.5px}
+.analog .sc{width:2px;height:25px;margin-left:-1px;background:var(--warn)}
+/* Kiểu 4: Flip */
+.flip-wrap{display:flex;gap:4px;align-items:center}
+.flip-num{background:var(--ink);color:var(--card);border-radius:10px;padding:4px 8px;min-width:44px;text-align:center;font:800 24px var(--fd)}
+.timer-big{font:800 28px var(--fd);letter-spacing:1px}
+
 </style>
 
 <main>
@@ -97,8 +127,55 @@ input[type=checkbox]{width:18px;height:18px}
 <circle cx="30" cy="59" r="5" fill="#ffc2da" stroke="none"/><circle cx="70" cy="59" r="5" fill="#ffc2da" stroke="none"/>
 <path d="M22 72q14-6 28 3q14-9 28-3v22q-14-6-28 2q-14-8-28-2z" fill="#cfe6ff"/><path d="M50 75v21" fill="none"/>
 </g></svg>
-<div><h1>Lịch học của tôi</h1><div class="sub">Học đều, nghỉ đủ</div><div class="sub" id="status" role="status">Đang tải…</div></div>
+<div><h1>Lịch học của tôi</h1><div class="sub">Học đều, nghỉ đủ</div><div class="sub" id="status" role="status">Đang tải…</div><div class="quote-pill" id="quotePill">🌸 Chúc bạn một ngày học thật tập trung!</div>
+<div class="theme-bar" id="themeBar">
+  <button type="button" data-th="pink">🍓 Hồng</button>
+  <button type="button" data-th="mint">🥑 Bơ</button>
+  <button type="button" data-th="sky">☁️ Trời</button>
+  <button type="button" data-th="dark">🌙 Tối</button>
+</div>
+</div>
 </header>
+<section class="clock-panel" aria-label="Đồng hồ và đếm giờ">
+  <div class="clock-box">
+    <div class="clock-row">
+      <b>🕒 Giờ thật</b>
+      <button type="button" data-clk="digital" class="active">Số</button>
+      <button type="button" data-clk="card">Thẻ màu</button>
+      <button type="button" data-clk="analog">Kim</button>
+      <button type="button" data-clk="flip">Lật</button>
+    </div>
+    <div class="clk-display" id="clkDisplay">--:--:--</div>
+    <div class="clk-date" id="clkDate"></div>
+  </div>
+  <div class="timer-box">
+    <div class="clock-row">
+      <b>⏳ Đếm giờ học</b>
+      <button type="button" data-tm="25">25p</button>
+      <button type="button" data-tm="45">45p</button>
+      <button type="button" data-tm="60">60p</button>
+      <input type="number" id="tmCustom" min="1" max="300" placeholder="Phút" style="width:72px;padding:2px 8px;font-size:12px">
+    </div>
+    <div class="clock-row">
+      <span class="timer-big" id="tmDisplay">25:00</span>
+      <button type="button" id="tmStart" class="primary">Bắt đầu</button>
+      <button type="button" id="tmReset">Đặt lại</button>
+    </div>
+    <div class="zen-bar">
+      <button type="button" id="tmSound">🔊 Tiếng: Bật</button>
+      <button type="button" id="zenBtn">🧘 Chế độ Zen</button>
+      <button type="button" id="expJson">💾 Xuất JSON</button>
+      <button type="button" id="impJson">📥 Nhập JSON</button>
+      <input type="file" id="impFile" accept=".json,application/json" hidden>
+    </div>
+
+  </div>
+</section>
+<div class="bar" id="examBar">
+  <span class="exam-pill" id="examCountdown">🎯 Chưa đặt kỳ thi</span>
+  <button type="button" class="mini" id="examEdit">Đặt lịch thi</button>
+</div>
+
 <nav id="nav"></nav>
 <div id="view" class="view"></div>
 </main>
@@ -129,44 +206,17 @@ const hrs=m=>(Math.round(m/6)/10)+'h';
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 function defaults(){
- const e=[];const a=(d,s,t,sub,name,note,x)=>e.push({id:'d'+e.length,day:d,start:s,end:t,sub,name,note:note||'',...x});
- a(0,'08:00','09:30','anh','Anh 11: xem lại lí thuyết','Xem lại livestream; tuần ôn tập thì làm bài ôn');
- a(0,'09:45','10:45','hsa','HSA Toán đại','Bắt đầu từ buổi 10');
- a(0,'19:30','21:00','li','Lí buổi 1 (cố định)','Ưu tiên sách chương 3, 4');
- a(0,'21:15','22:00','anh','Bài tập Anh 11');
- a(1,'08:00','09:30','anh','Ngữ pháp: học bù','Lý thuyết + bài tập tuần cũ');
- a(1,'09:45','10:45','hsa','Casio HSA','1 buổi');
- a(1,'19:30','21:00','hsa','HSA Toán hình','Bắt đầu từ buổi 1');
- a(1,'21:15','22:00','anh','Bài tập Anh 11');
- a(2,'08:00','09:30','hsa','HSA Định tính (Văn)','Bắt đầu từ buổi 4');
- a(2,'19:30','21:00','toan','Làm bài Toán AHA','Ôn trước buổi tối thứ 5');
- a(2,'21:15','22:00','anh','Bài tập Anh 11');
- a(3,'08:00','08:45','anh','Bài tập Anh 11');
- a(3,'09:00','10:30','hsa','HSA Tiếng Anh','Bắt đầu từ buổi 5');
- a(3,'20:00','23:00','toan','Toán AHA (trực tiếp)','Lịch cố định',{fixed:true});
- a(4,'08:30','09:30','anh','Ngữ pháp: học bù');
- a(4,'19:30','21:00','li','Lí buổi 2 (cố định)','Trắc nghiệm đúng/sai, chương 3, 4');
- a(4,'21:15','22:00','anh','Bài tập Anh 11');
- a(5,'08:00','09:30','anh','Từ vựng đọc hiểu nâng cao','Xem lại livestream 5h; khai giảng 9/1',{from:'2027-01-09'});
- a(5,'09:45','10:45','hsa','Chuyên đề bổ trợ Toán','1 chuyên đề');
- a(6,'10:00','13:00','toan','Toán AHA (trực tiếp)','Lịch cố định',{fixed:true});
- a(6,'14:30','17:45','hsa','Đề khảo sát HSA / chữa đề','Tuần đầu làm đề tháng 11');
- a(6,'19:30','20:30','anh','Rà soát và nộp hết bài Anh','Hạn trước thứ 2');
- return {v:1,updatedAt:0,events:e,school:{days:[0,1,2,3,4,5],start:'13:00',end:'17:30'},done:{},skip:{},prog:{nguphap:0,casio:0,cd:0,dai:10,hinh:1,van:4,eng:5},note:''};
+ return {v:1,updatedAt:0,events:[],school:{days:[0,1,2,3,4,5],start:'13:00',end:'17:30'},done:{},skip:{},prog:{nguphap:0,casio:0,cd:0,dai:1,hinh:1,van:1,eng:1},note:''};
 }
+
 
 /* Chỉ THÊM trường mới, không xóa hay đổi trường cũ */
 function migrate(s){
  s.done=s.done||{};s.skip=s.skip||{};s.prog=s.prog||defaults().prog;
  s.tasks=s.tasks||[];s.days=s.days||{};s.templates=s.templates||[];
  s.settings=Object.assign({maxH:6,maxN:6,gap:15,wake:'07:00',sleep:'23:30',lightDays:[],offDays:[],bunny:'normal'},s.settings||{});
- if(!s.courses){
-  const c=(id,name,sub,total,n,seq)=>({id,name,sub,total,seq,done:Array.from({length:n||0},(_,i)=>i+1)});
-  s.courses=[c('anh11','Tiếng Anh 11','anh',0,0,true),
-   c('nguphap','Ngữ pháp tiếng Anh toàn diện','anh',36,s.prog.nguphap,true),
-   c('casio','Bổ trợ kĩ năng Casio HSA','hsa',25,s.prog.casio,false),
-   c('cd','Chuyên đề bổ trợ Toán HSA','hsa',9,s.prog.cd,false)];
- }
+  if(!s.courses) s.courses=[];
+
  s.since=s.since||today();s.v=2;return s;
 }
 
@@ -906,6 +956,135 @@ function render(){
 }
 addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(PAGES[p]){page=p;render()}});
 setInterval(()=>{for(const n of document.querySelectorAll('[data-due]'))n.textContent='⏳ '+countdown(n.dataset.due)},30000);
+/* ---------- trang trí: theme & câu cổ vũ ---------- */
+const QUOTES=[
+ '🌸 Cứ từng bước nhỏ thôi, bạn làm tốt lắm!',
+ '✨ Tập trung 25 phút rồi nghỉ 5 phút nhé.',
+ '🥕 Hôm nay học xong nhớ thưởng cho bản thân nha!',
+ '💪 Không cần hoàn hảo, chỉ cần tiến bộ hơn hôm qua.',
+ '☁️ Uống một ngụm nước rồi bắt đầu buổi học thôi!'
+];
+if($('quotePill'))$('quotePill').textContent=QUOTES[Math.floor(Math.random()*QUOTES.length)];
+function setTheme(th){
+ if(th==='pink')document.documentElement.removeAttribute('data-theme');
+ else document.documentElement.setAttribute('data-theme',th);
+ try{localStorage.setItem('lichhoc-theme',th)}catch(e){}
+}
+try{const st=localStorage.getItem('lichhoc-theme');if(st)setTheme(st)}catch(e){}
+if($('themeBar'))$('themeBar').onclick=e=>{const th=e.target?.dataset?.th;if(th)setTheme(th)};
+/* ---------- đồng hồ giờ thật (4 kiểu) & đồng hồ đếm giờ ---------- */
+let clkStyle='digital';
+try{clkStyle=localStorage.getItem('lichhoc-clk')||'digital'}catch(e){}
+const clkBtns=document.querySelectorAll('[data-clk]');
+function setClkStyle(st){
+ clkStyle=st;
+ try{localStorage.setItem('lichhoc-clk',st)}catch(e){}
+ clkBtns.forEach(b=>b.classList.toggle('active',b.dataset.clk===st));
+ tickClock();
+}
+clkBtns.forEach(b=>b.onclick=()=>setClkStyle(b.dataset.clk));
+
+function tickClock(){
+ const d=new Date();
+ const H=String(d.getHours()).padStart(2,'0'),M=String(d.getMinutes()).padStart(2,'0'),Sc=String(d.getSeconds()).padStart(2,'0');
+ const box=$('clkDisplay');if(!box)return;
+ if(clkStyle==='digital')box.textContent=H+':'+M+':'+Sc;
+ else if(clkStyle==='card')box.innerHTML='<span class="clk-card">'+H+':'+M+':'+Sc+'</span>';
+ else if(clkStyle==='flip')box.innerHTML='<div class="flip-wrap"><span class="flip-num">'+H+'</span>:<span class="flip-num">'+M+'</span>:<span class="flip-num">'+Sc+'</span></div>';
+ else{
+  const hDeg=(d.getHours()%12)*30+d.getMinutes()*0.5,mDeg=d.getMinutes()*6,sDeg=d.getSeconds()*6;
+  box.innerHTML='<div class="analog"><i class="hr" style="transform:rotate('+hDeg+'deg)"></i><i class="mn" style="transform:rotate('+mDeg+'deg)"></i><i class="sc" style="transform:rotate('+sDeg+'deg)"></i></div><span>'+H+':'+M+'</span>';
+ }
+ if($('clkDate'))$('clkDate').textContent=d.toLocaleDateString('vi-VN',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
+}
+setClkStyle(clkStyle);
+setInterval(tickClock,1000);
+
+let tmSec=25*60,tmRun=null,tmBase=25*60;
+function drawTimer(){
+ const m=String(Math.floor(tmSec/60)).padStart(2,'0'),s=String(tmSec%60).padStart(2,'0');
+ if($('tmDisplay'))$('tmDisplay').textContent=m+':'+s;
+}
+function stopTimer(){if(tmRun){clearInterval(tmRun);tmRun=null}if($('tmStart'))$('tmStart').textContent='Bắt đầu'}
+document.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{stopTimer();tmBase=tmSec=+b.dataset.tm*60;drawTimer()});
+if($('tmCustom'))$('tmCustom').onchange=e=>{const v=Math.max(1,Math.min(300,+e.target.value||25));stopTimer();tmBase=tmSec=v*60;drawTimer()};
+if($('tmStart'))$('tmStart').onclick=()=>{
+ if(tmRun){stopTimer();return}
+ if(tmSec<=0)tmSec=tmBase;
+ $('tmStart').textContent='Tạm dừng';
+ tmRun=setInterval(()=>{
+  tmSec--;drawTimer();
+  if(tmSec<=0){stopTimer();toast('⏰ Hết giờ học rồi! Nghỉ ngơi một chút nha.')}
+ },1000);
+};
+if($('tmReset'))$('tmReset').onclick=()=>{stopTimer();tmSec=tmBase;drawTimer()};
+drawTimer();
+let soundOn=true;
+try{soundOn=localStorage.getItem('lichhoc-sound')!=='0'}catch(e){}
+function drawSound(){if($('tmSound'))$('tmSound').textContent=soundOn?'🔊 Tiếng: Bật':'🔇 Tiếng: Tắt'}
+drawSound();
+if($('tmSound'))$('tmSound').onclick=()=>{soundOn=!soundOn;try{localStorage.setItem('lichhoc-sound',soundOn?'1':'0')}catch(e){};drawSound()};
+function ringBell(){
+ if(!soundOn)return;
+ try{
+  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+  const ctx=new C(),now=ctx.currentTime;
+  [523.25,659.25,783.99].forEach((f,i)=>{
+   const o=ctx.createOscillator(),g=ctx.createGain();
+   o.type='sine';o.frequency.value=f;
+   g.gain.setValueAtTime(.001,now+i*.18);
+   g.gain.exponentialRampToValueAtTime(.12,now+i*.18+.03);
+   g.gain.exponentialRampToValueAtTime(.0001,now+i*.18+.55);
+   o.connect(g);g.connect(ctx.destination);
+   o.start(now+i*.18);o.stop(now+i*.18+.6);
+  });
+ }catch(e){}
+}
+let _wasZero=false;
+setInterval(()=>{if(typeof tmSec==='number'&&tmSec===0&&!tmRun&&!_wasZero){_wasZero=true;ringBell()}if(typeof tmSec==='number'&&tmSec>0)_wasZero=false},400);
+
+if($('zenBtn'))$('zenBtn').onclick=()=>{
+ const on=document.body.classList.toggle('zen');
+ $('zenBtn').textContent=on?'✨ Thoát Zen':'🧘 Chế độ Zen';
+ toast(on?'Đã bật chế độ Zen':'Đã tắt chế độ Zen');
+};
+
+const EXAM_KEY='lichhoc-exam';
+const getExam=()=>{try{return JSON.parse(localStorage.getItem(EXAM_KEY)||'null')}catch(e){return null}};
+function renderExam(){
+ const elExam=$('examCountdown');if(!elExam)return;
+ const ex=getExam();
+ if(!ex||!ex.name||!ex.date){elExam.textContent='🎯 Chưa đặt kỳ thi';return}
+ const d=diffDays(today(),ex.date);
+ elExam.textContent=d>0?'🎯 '+ex.name+': còn '+d+' ngày ('+dm(ex.date)+')':d===0?'🎯 Hôm nay thi '+ex.name+'!':'🎯 '+ex.name+' đã qua '+Math.abs(d)+' ngày';
+}
+renderExam();
+if($('examEdit'))$('examEdit').onclick=()=>{
+ const ex=getExam()||{name:'',date:addDays(today(),30)};
+ form('Đặt lịch đếm ngược kỳ thi',[['name','Tên kỳ thi','text',ex.name],['date','Ngày thi','date',ex.date]],v=>{
+  if(!v.name||!v.date)return 'Nhập đủ tên kỳ thi và ngày thi.';
+  try{localStorage.setItem(EXAM_KEY,JSON.stringify({name:v.name,date:v.date}))}catch(e){}
+  renderExam();toast('Đã lưu đếm ngược kỳ thi');
+ });
+};
+
+if($('expJson'))$('expJson').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
+ const a=el('a',{href:url,download:'lich-hoc-'+today()+'.json'});document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Đã tải file sao lưu JSON');
+};
+if($('impJson')&&$('impFile')){
+ $('impJson').onclick=()=>$('impFile').click();
+ $('impFile').onchange=async ev=>{
+  const f=ev.target.files?.[0];ev.target.value='';if(!f)return;
+  try{
+   const p=JSON.parse(await f.text());
+   if(!p||!Array.isArray(p.events))return toast('File JSON không đúng định dạng');
+   change(()=>{S=migrate(p);S.updatedAt=Date.now()});
+   toast('Đã nhập dữ liệu JSON');
+  }catch(e){toast('Không đọc được file JSON')}
+ };
+}
 
 /* ---------- khởi động & đồng bộ Firebase ---------- */
 function go(msg){if(!ready){ready=true;$('status').textContent=msg}render()}
