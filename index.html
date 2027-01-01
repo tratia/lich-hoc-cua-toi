@@ -1124,6 +1124,8 @@ onAuthStateChanged(auth, async (user) => {
   if (unsub) { unsub(); unsub = null; }
   if (!user) {
     window.ref = null;
+        window.onVocabSave = null;
+
     authBtn.textContent = '🔑 Đăng nhập Google để đồng bộ';
     authBtn.onclick = () => signInWithPopup(auth, provider).catch(e => alert('Lỗi đăng nhập: ' + e.message));
     go('Đang lưu trên máy này (chưa đăng nhập)');
@@ -1136,6 +1138,19 @@ onAuthStateChanged(auth, async (user) => {
   const userDoc = doc(db, 'users', user.uid, 'data', 'schedule');
   window.ref = { set: (data) => setDoc(userDoc, data) };
   ref = window.ref;
+  // --- Đồng bộ Từ vựng (users/{uid}/vocab/data) ---
+  const vocabDoc = doc(db, 'users', user.uid, 'vocab', 'data');
+  window.onVocabSave = (v) => setDoc(vocabDoc, v).catch(() => {});
+  onSnapshot(vocabDoc, (snap) => {
+    if (!snap.exists()) return;
+    const remote = snap.data();
+    let local = { updatedAt: 0, decks: [] };
+    try { local = JSON.parse(localStorage.getItem('lichhoc-vocab-v1') || 'null') || local; } catch (e) {}
+    if (remote && Array.isArray(remote.decks) && (remote.updatedAt || 0) > (local.updatedAt || 0)) {
+      localStorage.setItem('lichhoc-vocab-v1', JSON.stringify(remote));
+      if (typeof toast === 'function') toast('☁️ Đã đồng bộ từ vựng');
+    }
+  });
 
   let first = true;
   unsub = onSnapshot(userDoc, (snap) => {
