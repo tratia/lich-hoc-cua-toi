@@ -318,26 +318,36 @@
         ctx.fillText(b.item.ipa, b.x, by + 40);
       }
 
-      // Ô chữ cái gợi ý
-      const shown = Math.min(b.chars.length, 10);
-      const slotW = 18;
-      const gap = 3;
-      const startX = b.x - (shown * (slotW + gap)) / 2;
-      for (let i = 0; i < shown; i++) {
+         // Ô chữ cái gợi ý (hiện đủ cả cụm từ, tự thu gọn nếu dài)
+      const totalChars = b.chars.length;
+      const maxBarW = boxW - 20;
+      const gap = totalChars > 16 ? 1.5 : 3;
+      const slotW = Math.max(7, Math.min(18, Math.floor((maxBarW - gap * (totalChars - 1)) / Math.max(1, totalChars))));
+      const barW = totalChars * slotW + (totalChars - 1) * gap;
+      const startX = b.x - barW / 2;
+
+      for (let i = 0; i < totalChars; i++) {
         const ch = b.chars[i];
         const isSpace = ch === ' ';
         const isHint = b.revealed.has(i);
-        ctx.fillStyle = isSpace ? 'transparent' : (isHint ? '#ffd166' : '#ffffff');
-        ctx.strokeStyle = isSpace ? 'transparent' : '#4a3560';
-        ctx.lineWidth = 1.5;
-        roundRect(ctx, startX + i * (slotW + gap), by + 47, slotW, 20, 4);
-        if (!isSpace) { ctx.fill(); ctx.stroke(); }
-        if (isHint && !isSpace) {
+        const rx = startX + i * (slotW + gap);
+        const ry = by + 47;
+
+        if (isSpace) continue;
+        ctx.fillStyle = isHint ? '#ffd166' : '#ffffff';
+        ctx.strokeStyle = '#4a3560';
+        ctx.lineWidth = 1.3;
+        roundRect(ctx, rx, ry, slotW, 18, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        if (isHint) {
           ctx.fillStyle = '#4a3560';
-          ctx.font = '800 12px Baloo 2, sans-serif';
-          ctx.fillText(ch.toUpperCase(), startX + i * (slotW + gap) + slotW / 2, by + 61);
+          ctx.font = `800 ${Math.min(12, Math.max(9, slotW - 2))}px Baloo 2, sans-serif`;
+          ctx.fillText(ch.toUpperCase(), rx + slotW / 2, ry + 12.5);
         }
       }
+
     }
 
     // Mèo bắt chữ ở đáy
