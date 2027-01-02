@@ -1012,7 +1012,7 @@
     return { shell, stats, body };
   }
 
-   // === THỦ THÀNH BÃI BIỂN (SẢNH + BÃI BIỂN ĐẸP + HIỆN ĐÁP ÁN KHI TRƯỢT + TỰ XÓA KHI SAI) ===
+   // === THỦ THÀNH BÃI BIỂN (ẢNH NHÂN VẬT + PILL LỌT NHỎ DƯỚI + TỔNG KẾT TỪ BỊ LỌT) ===
   window.BeachDefenseGame = (() => {
     const bdCfg = {
       mode: 'meaning_to_word',
@@ -1026,10 +1026,17 @@
     };
 
     const TOWERS = [
-      ['cat',   'Mèo thuyền trưởng', 'Bong bóng nước', '🐱'],
-      ['otter', 'Rái cá kỹ sư',      'Tia sao',        '🦦'],
-      ['frog',  'Ếch pháp sư',       'Cầu nước',       '🐸']
+      { id: 'cat',   name: 'Mèo thuyền trưởng', skill: 'Bong bóng nước', src: 'assets/bd-cat.webp',  fallback: '🐱' },
+      { id: 'otter', name: 'Rái cá kỹ sư',      skill: 'Tia sao',        src: 'assets/bd-otter.webp', fallback: '🦦' },
+      { id: 'frog',  name: 'Ếch pháp sư',       skill: 'Cầu nước',       src: 'assets/bd-frog.webp', fallback: '🐸' }
     ];
+
+    const towerImgs = {};
+    for (const t of TOWERS) {
+      const im = new Image();
+      im.src = t.src;
+      im.onload = () => { towerImgs[t.id] = im; };
+    }
 
     let host = null;
     let state = null;
@@ -1037,6 +1044,7 @@
     let lastTs = 0;
     let hintCharges = 2;
     let errTimer = 0;
+    let missPillTimer = 0;
 
     function stopLoop() {
       if (rafId) {
@@ -1098,6 +1106,7 @@
 
     function startGame() {
       stopLoop();
+      clearTimeout(missPillTimer);
       const pool = getPool();
       const targetCount = bdCfg.count >= 999 ? pool.length : Math.min(bdCfg.count, Math.max(pool.length, 6));
       const used = new Set();
@@ -1108,6 +1117,7 @@
         gameOver: false,
         score: 0,
         combo: 0,
+        bestCombo: 0,
         killed: 0,
         targetCount,
         lives: bdCfg.lives,
@@ -1119,8 +1129,8 @@
         ],
         beams: [],
         pops: [],
-        missCard: null,
-        missTimer: 0,
+        missedList: [],
+        lastMiss: null,
         edgeFlash: 0
       };
       if (bdCfg.mode === 'audio_to_word') speak(state.enemies[0].item.word, bdCfg.sound);
@@ -1139,6 +1149,18 @@
       syncHud();
     }
 
+    function showMissPill(item) {
+      state.lastMiss = item;
+      const pill = host?.querySelector('#bdMissPill');
+      if (!pill) return;
+      pill.innerHTML = `<span class="bd-miss-tag">Lọt</span><b>${escapeHtml(item.word)}</b><span>${escapeHtml(item.meaning)}</span>`;
+      pill.style.display = 'inline-flex';
+      clearTimeout(missPillTimer);
+      missPillTimer = setTimeout(() => {
+        if (pill) pill.style.display = 'none';
+      }, 3600);
+    }
+
     function shootMatch(val) {
       if (!state || !state.running || state.paused) return false;
       const q = norm(val);
@@ -1154,6 +1176,7 @@
       state.pops.push({ lane: hit.lane, p: hit.progress, text: hit.item.word, ttl: 0.75 });
       state.killed += 1;
       state.combo += 1;
+      state.bestCombo = Math.max(state.bestCombo, state.combo);
       state.score += 15 + Math.min(25, state.combo * 3);
 
       if (state.killed >= state.targetCount) {
@@ -1186,33 +1209,18 @@
     }
 
     function drawTowerCharacter(ctx, x, y, type) {
+      const img = towerImgs[type];
+      if (img) {
+        ctx.save();
+        ctx.drawImage(img, x - 34, y - 42, 68, 76);
+        ctx.restore();
+        return;
+      }
       ctx.save();
       ctx.translate(x, y);
-      if (type === 'cat') {
-        ctx.fillStyle = '#f59e0b';
-        ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(-18, -24); ctx.lineTo(-3, -16); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(14, -8); ctx.lineTo(18, -24); ctx.lineTo(3, -16); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(-17, -22, 34, 6);
-      } else if (type === 'frog') {
-        ctx.fillStyle = '#22c55e';
-        ctx.beginPath(); ctx.ellipse(0, 2, 20, 15, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(-9, -12, 6, 0, Math.PI * 2); ctx.arc(9, -12, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#0f172a';
-        ctx.beginPath(); ctx.arc(-9, -12, 2.5, 0, Math.PI * 2); ctx.arc(9, -12, 2.5, 0, Math.PI * 2); ctx.fill();
-      } else {
-        // Rái cá kỹ sư
-        ctx.fillStyle = '#9a6b43';
-        ctx.beginPath(); ctx.ellipse(0, 2, 19, 16, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#e6ccb2';
-        ctx.beginPath(); ctx.ellipse(0, 6, 10, 8, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#dc2626';
-        ctx.beginPath(); ctx.roundRect(-18, -16, 36, 9, 4); ctx.fill();
-      }
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath(); ctx.arc(-6, 0, 2.3, 0, Math.PI * 2); ctx.arc(6, 0, 2.3, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '40px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(TOWERS.find((t) => t.id === type)?.fallback || '🦦', 0, 12);
       ctx.restore();
     }
 
@@ -1220,7 +1228,6 @@
       const walk = Math.sin(t * 7) * 3;
       ctx.save();
       ctx.translate(x, y);
-      // Càng cua + vỏ sò
       ctx.strokeStyle = '#7c2d12';
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -1229,7 +1236,6 @@
       ctx.stroke();
       ctx.fillStyle = '#f8fafc';
       ctx.beginPath(); ctx.arc(-30, -9 + walk, 6, 0, Math.PI * 2); ctx.fill();
-      // Chân
       ctx.lineWidth = 2.5;
       for (const s of [-1, 1]) {
         ctx.beginPath();
@@ -1237,7 +1243,6 @@
         ctx.moveTo(s * 4, 12); ctx.lineTo(s * 8, 22 - walk * s);
         ctx.stroke();
       }
-      // Mai cua
       const grad = ctx.createRadialGradient(-4, -6, 4, 0, 2, 24);
       grad.addColorStop(0, '#c25934');
       grad.addColorStop(1, '#6b2d1a');
@@ -1248,7 +1253,6 @@
       ctx.ellipse(0, 2, 22, 15, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Mắt
       ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.arc(-7, -4, 3.5, 0, Math.PI * 2); ctx.arc(7, -4, 3.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#0f172a';
@@ -1273,7 +1277,6 @@
       const night = bgCfg.night;
       const seaH = Math.round(h * 0.25);
 
-      // Trời & biển
       const sky = ctx.createLinearGradient(0, 0, 0, seaH * 0.65);
       sky.addColorStop(0, night ? '#1b2642' : '#5bb8e6');
       sky.addColorStop(1, night ? '#31456e' : '#bfe8fa');
@@ -1286,7 +1289,6 @@
       ctx.fillStyle = sea;
       ctx.fillRect(0, seaH * 0.55, w, seaH * 0.45);
 
-      // Sóng trắng nhẹ
       ctx.strokeStyle = 'rgba(255,255,255,0.65)';
       ctx.lineWidth = 2.5;
       for (let i = 0; i < 6; i++) {
@@ -1297,7 +1299,6 @@
         ctx.stroke();
       }
 
-      // Bãi cát
       const sand = ctx.createLinearGradient(0, seaH, 0, h);
       sand.addColorStop(0, night ? '#5f5547' : '#f4dfb4');
       sand.addColorStop(0.55, night ? '#52493d' : '#ebd09b');
@@ -1305,7 +1306,6 @@
       ctx.fillStyle = sand;
       ctx.fillRect(0, seaH, w, h - seaH);
 
-      // 3 làn đường ray gỗ
       const laneTop = seaH + 34;
       const laneH = (h - seaH - 54) / 3;
       for (let l = 0; l < 3; l++) {
@@ -1322,7 +1322,6 @@
         }
       }
 
-      // Tường thành đá bên trái
       const wallW = 98;
       ctx.fillStyle = '#b8a38c';
       ctx.strokeStyle = '#5c4738';
@@ -1334,7 +1333,6 @@
         ctx.fillRect(x, seaH - 42, 16, 16);
         ctx.strokeRect(x, seaH - 42, 16, 16);
       }
-      // Cờ bay trên tháp
       const wave = Math.sin(nowSec * 6) * 4;
       ctx.fillStyle = '#ef4444';
       ctx.beginPath();
@@ -1344,9 +1342,8 @@
       ctx.closePath();
       ctx.fill();
 
-      drawTowerCharacter(ctx, wallW / 2, seaH + 8, bdCfg.tower);
+      drawTowerCharacter(ctx, wallW / 2, seaH + 4, bdCfg.tower);
 
-      // Tia đạn
       for (const bm of state.beams) {
         const y = laneTop + bm.lane * laneH + laneH * 0.55;
         ctx.strokeStyle = bdCfg.tower === 'frog' ? '#0ea5e9' : bdCfg.tower === 'cat' ? '#06b6d4' : '#f59e0b';
@@ -1358,12 +1355,11 @@
         ctx.stroke();
       }
 
-      // Hiệu ứng chữ bay lên khi bắn trúng
       for (const p of state.pops) {
         const y = laneTop + p.lane * laneH + laneH * 0.35 - (1 - p.ttl / 0.75) * 24;
         const x = (w - 72) - (w - 190) * Math.max(0, Math.min(1, p.p));
         ctx.save();
-        ctx.globalAlpha = Math.min(1, p.ttl * 1.4);
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.ttl * 1.4));
         ctx.font = '800 14px Baloo 2, sans-serif';
         ctx.fillStyle = '#15803d';
         ctx.textAlign = 'center';
@@ -1371,7 +1367,6 @@
         ctx.restore();
       }
 
-      // Quái cua + bong bóng nghĩa + ô chữ gợi ý
       for (const e of state.enemies) {
         const y = laneTop + e.lane * laneH + laneH * 0.55;
         const startX = w - 72;
@@ -1432,30 +1427,12 @@
         }
       }
 
-      // Thẻ đáp án đúng khi quái trượt (không phủ đỏ màn hình)
-      if (state.missCard && state.missTimer > 0) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, state.missTimer / 0.6);
-        const txt = `Trượt mất 1 mạng · Đáp án: ${state.missCard.word} (${state.missCard.meaning})`;
-        const pillW = Math.min(w - 32, Math.max(260, txt.length * 7.2 + 28));
-        const px = (w - pillW) / 2;
-        roundRect(ctx, px, 12, pillW, 34, 999);
-        ctx.fillStyle = '#fff9db';
-        ctx.fill();
-        ctx.strokeStyle = '#b45309';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = '#78350f';
-        ctx.font = '800 13px Nunito, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(txt.slice(0, 74), w / 2, 34);
-        ctx.restore();
-      }
-
       if (state.edgeFlash > 0) {
-        ctx.strokeStyle = `rgba(220, 38, 38, ${state.edgeFlash * 0.7})`;
-        ctx.lineWidth = 10;
-        ctx.strokeRect(5, 5, w - 10, h - 10);
+        ctx.save();
+        ctx.strokeStyle = `rgba(220, 38, 38, ${Math.min(1, state.edgeFlash * 0.75)})`;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(4, 4, w - 8, h - 8);
+        ctx.restore();
       }
 
       ctx.restore();
@@ -1470,7 +1447,6 @@
       if (!state.paused && !state.gameOver) {
         state.beams = state.beams.filter((b) => (b.ttl -= dt) > 0);
         state.pops = state.pops.filter((p) => (p.ttl -= dt) > 0);
-        if (state.missTimer > 0 && (state.missTimer -= dt) <= 0) state.missCard = null;
         if (state.edgeFlash > 0) state.edgeFlash = Math.max(0, state.edgeFlash - dt * 2.5);
 
         for (let i = 0; i < state.enemies.length; i++) {
@@ -1480,9 +1456,9 @@
             markCardSrs(e.item, false);
             beep('miss', bdCfg.sound);
             state.combo = 0;
-            state.missCard = e.item;
-            state.missTimer = 3.2;
+            state.missedList.push(e.item);
             state.edgeFlash = 1;
+            showMissPill(e.item);
             if (bdCfg.lives < 999) state.lives -= 1;
             if (state.lives <= 0) {
               state.gameOver = true;
@@ -1504,6 +1480,7 @@
 
     function renderLobby(shell) {
       const pool = getPool();
+      const curTower = TOWERS.find((t) => t.id === bdCfg.tower) || TOWERS[1];
       const top = document.createElement('div');
       top.className = 'mg-top';
       top.innerHTML = `<b>🏰 Thủ thành bãi biển · Bộ từ: ${pool.length} từ</b>`;
@@ -1515,8 +1492,8 @@
       card.className = 'mg-lobby';
       card.style.gridTemplateColumns = '1fr';
       card.innerHTML = `
-        <div style="display:flex;gap:12px;align-items:center">
-          <div style="font-size:40px">🦦</div>
+        <div style="display:flex;gap:14px;align-items:center">
+          <img src="${curTower.src}" alt="${escapeHtml(curTower.name)}" style="width:68px;height:68px;object-fit:contain;border-radius:14px;background:#fff8eb;padding:4px" onerror="this.outerHTML='<div style=font-size:42px>${curTower.fallback}</div>'">
           <div>
             <h2 style="margin:0">Thủ thành bãi biển</h2>
             <div class="sub">Gõ đúng để bắn hạ quái trước khi chúng chạm tường thành.</div>
@@ -1542,8 +1519,8 @@
       ).join('');
       card.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { bdCfg.mode = b.dataset.m; render(); }; });
 
-      card.querySelector('#bdTowers').innerHTML = TOWERS.map(([id, name, skill, ico]) =>
-        `<button type="button" class="mg-pill ${bdCfg.tower === id ? 'active' : ''}" data-t="${id}">${ico} ${name} (${skill})</button>`
+      card.querySelector('#bdTowers').innerHTML = TOWERS.map((t) =>
+        `<button type="button" class="mg-pill ${bdCfg.tower === t[0] ? 'active' : ''}" data-t="${t.id}">${t.fallback} ${t.name} (${t.skill})</button>`
       ).join('');
       card.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { bdCfg.tower = b.dataset.t; render(); }; });
 
@@ -1571,9 +1548,63 @@
       shell.replaceChildren(top, card);
     }
 
+    function renderSummaryModal(stage) {
+      const won = state.killed >= state.targetCount;
+      const stars = won ? 3 : state.killed >= Math.ceil(state.targetCount * 0.5) ? 2 : state.killed > 0 ? 1 : 0;
+      const starHtml = [1, 2, 3].map((i) => `<span style="color:${i <= stars ? '#f59e0b' : '#cbd5e1'}">★</span>`).join('');
+      const missed = state.missedList || [];
+
+      const ov = document.createElement('div');
+      ov.className = 'mg-overlay';
+      ov.innerHTML = `
+        <div class="mg-modal" style="max-width:520px;width:94%;text-align:left">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <h2 style="margin:0">${won ? 'Giữ vững thành' : 'Thành đã vỡ'}</h2>
+            <div style="font-size:24px;letter-spacing:2px">${starHtml}</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;margin:8px 0 12px;gap:12px">
+            <div><span style="font-size:34px;font-weight:900;line-height:1">${state.killed}</span><span class="sub"> / ${state.targetCount} quái bị hạ</span></div>
+            <div style="text-align:right;font-size:13px" class="sub">
+              <div>Chuỗi dài nhất <b>${state.bestCombo}</b></div>
+              <div>Điểm <b>${state.score}</b></div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;margin-bottom:6px">
+            <span>Từ bị lọt</span>
+            <span class="sub">${missed.length} từ · ôn lại nhé</span>
+          </div>
+          <div style="max-height:230px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px">
+            ${missed.length ? missed.map((m, idx) => `
+              <div style="display:flex;gap:10px;align-items:center;background:#fbf4e4;border-radius:12px;padding:10px 12px">
+                <button type="button" class="mini bd-speak" data-idx="${idx}" style="border-radius:999px;width:34px;height:34px;padding:0;flex:0 0 auto">🔊</button>
+                <div style="min-width:0">
+                  <div><b>${escapeHtml(m.word)}</b> ${m.ipa ? `<span class="sub">${escapeHtml(m.ipa)}</span>` : ''}</div>
+                  <div class="sub">${escapeHtml(m.meaning)}</div>
+                </div>
+              </div>
+            `).join('') : '<div class="sub" style="padding:10px 0">Không có từ nào bị lọt.</div>'}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px">
+            <button type="button" id="bdBackLobby">Đổi cài đặt</button>
+            <button type="button" class="primary" id="bdRetry">↻ Chơi lại <b>Enter</b></button>
+          </div>
+        </div>`;
+
+      stage.appendChild(ov);
+      ov.querySelectorAll('.bd-speak').forEach((btn) => {
+        btn.onclick = () => {
+          const item = missed[Number(btn.dataset.idx)];
+          if (item) speak(item.word, true);
+        };
+      });
+      ov.querySelector('#bdRetry').onclick = startGame;
+      ov.querySelector('#bdBackLobby').onclick = () => { stopLoop(); state = null; render(); };
+    }
+
     function renderStage(shell) {
       const stage = document.createElement('div');
       stage.className = 'mg-stage';
+      stage.style.position = 'relative';
       stage.innerHTML = `
         <div class="mg-hud">
           <div id="bdHud" class="mg-hud-stats"></div>
@@ -1583,32 +1614,23 @@
           </div>
         </div>
         <canvas id="bdCanvas" class="mg-canvas" style="height:430px"></canvas>
+        <div id="bdMissPill" style="display:none;position:absolute;left:50%;bottom:66px;transform:translateX(-50%);background:#fff;border:1.5px solid #e2d8c5;border-radius:999px;box-shadow:0 8px 20px rgba(0,0,0,.14);overflow:hidden;align-items:center;gap:10px;padding-right:14px;font-size:13px;z-index:5;max-width:92%;white-space:nowrap"></div>
         <div class="mg-input-bar">
           <input id="mgInput" type="text" autocomplete="off" placeholder="${bdCfg.mode === 'word_to_meaning' ? 'Gõ nghĩa tiếng Việt…' : 'Gõ đáp án…'}">
           <button type="button" class="mini" id="bdHintBtn"></button>
         </div>
       `;
 
-      if (state.gameOver) {
-        const ov = document.createElement('div');
-        ov.className = 'mg-overlay';
-        const won = state.killed >= state.targetCount;
-        ov.innerHTML = `
-          <div class="mg-modal">
-            <h2>${won ? '🎉 Giữ vững bãi biển!' : '💥 Tường thành bị phá!'}</h2>
-            <div>Điểm: <b>${state.score}</b> · Hạ: <b>${state.killed}/${state.targetCount}</b></div>
-            ${state.missCard ? `<div class="sub">Từ vừa trượt: <b>${state.missCard.word}</b> — ${state.missCard.meaning}</div>` : ''}
-            <div class="mg-pills" style="justify-content:center;margin-top:6px">
-              <button type="button" class="primary" id="bdRetry">Chơi lại</button>
-              <button type="button" id="bdBackLobby">Đổi cài đặt</button>
-            </div>
-          </div>`;
-        stage.appendChild(ov);
-        ov.querySelector('#bdRetry').onclick = startGame;
-        ov.querySelector('#bdBackLobby').onclick = () => { stopLoop(); state = null; render(); };
-      }
-
+      if (state.gameOver) renderSummaryModal(stage);
       shell.replaceChildren(stage);
+
+      const styleEl = stage.querySelector('#bdMissPill');
+      if (styleEl && !document.getElementById('bdMissPillStyle')) {
+        const st = document.createElement('style');
+        st.id = 'bdMissPillStyle';
+        st.textContent = `.bd-miss-tag{background:#e11d48;color:#fff;font-weight:800;padding:6px 12px;border-radius:999px;margin-right:2px}`;
+        document.head.appendChild(st);
+      }
 
       stage.querySelector('#bdPause').onclick = () => { state.paused = !state.paused; render(); };
       stage.querySelector('#bdLobby').onclick = () => { stopLoop(); state = null; render(); };
@@ -1630,6 +1652,11 @@
         if (e.key === 'Tab') {
           e.preventDefault();
           revealHint();
+          return;
+        }
+        if (e.key === 'Enter' && state.gameOver) {
+          e.preventDefault();
+          startGame();
           return;
         }
         if (e.key === 'Enter') {
@@ -1680,6 +1707,7 @@
       unmount() {
         stopLoop();
         clearTimeout(errTimer);
+        clearTimeout(missPillTimer);
         state = null;
         host = null;
       }
