@@ -2,10 +2,9 @@
   'use strict';
 
   const VOCAB_KEY = 'lichhoc-vocab-v1';
-  const LEXICON_URL = 'visual_lexicon.json';
+  const CUSTOM_POOL_KEY = 'lichhoc-custom-visual-v1';
   const AUDIO_BASE = 'audio/ipa/';
 
-  // 1. ĐỦ 44 ÂM IPA
   const IPA_44 = [
     ['i_long','iː','mono','sea','/siː/','biển','sheep vs ship'],['i_short','ɪ','mono','ship','/ʃɪp/','tàu','bit vs beat'],
     ['u_short','ʊ','mono','book','/bʊk/','sách','pull vs pool'],['u_long','uː','mono','moon','/muːn/','trăng','fool vs full'],
@@ -31,59 +30,33 @@
     ['w','w','cons','water','/ˈwɔː.tər/','nước','west vs vest'],['j','j','cons','yes','/jes/','vâng','yet vs jet']
   ].map(([key,sym,group,example,ipa,meaning,pair]) => ({ key,sym,group,example,ipa,meaning,pair }));
 
-  // 2. CÂY CHỦ ĐỀ ĐẦY ĐỦ THEO DANH SÁCH BẠN GỬI
+  const TOPIC_SEEDS = {
+    'Greetings (Chào hỏi)': [['hello','/həˈləʊ/','xin chào'],['good morning','/ɡʊd ˈmɔː.nɪŋ/','chào buổi sáng'],['thank you','/ˈθæŋk juː/','cảm ơn'],['goodbye','/ˌɡʊdˈbaɪ/','tạm biệt']],
+    'Shapes (Hình khối)': [['square','/skweər/','hình vuông'],['rectangle','/ˈrek.tæŋ.ɡəl/','hình chữ nhật'],['triangle','/ˈtraɪ.æŋ.ɡəl/','hình tam giác'],['circle','/ˈsɜː.kəl/','hình tròn'],['oval','/ˈəʊ.vəl/','hình bầu dục'],['spiral','/ˈspaɪə.rəl/','xoắn ốc'],['cube','/kjuːb/','hình lập phương'],['sphere','/sfɪər/','hình cầu'],['cylinder','/ˈsɪl.ɪn.dər/','hình trụ'],['cone','/kəʊn/','hình nón']],
+    'Fruits (Trái cây)': [['apple','/ˈæp.əl/','quả táo'],['banana','/bəˈnɑː.nə/','quả chuối'],['orange','/ˈɒr.ɪndʒ/','quả cam'],['strawberry','/ˈstrɔː.bər.i/','dâu tây'],['watermelon','/ˈwɔː.təˌmel.ən/','dưa hấu'],['pineapple','/ˈpaɪnˌæp.əl/','quả dứa']],
+    'Vegetables (Các loại rau)': [['lettuce','/ˈlet.ɪs/','xà lách'],['cabbage','/ˈkæb.ɪdʒ/','bắp cải'],['corn','/kɔːn/','ngô'],['tomato','/təˈmɑː.təʊ/','cà chua'],['potato','/pəˈteɪ.təʊ/','khoai tây'],['carrot','/ˈkær.ət/','cà rốt'],['broccoli','/ˈbrɒk.əl.i/','bông cải xanh']],
+    'Sleepwear (Đồ ngủ)': [['pajamas','/pəˈdʒɑː.məz/','đồ pijama'],['nightgown','/ˈnaɪt.ɡaʊn/','váy ngủ'],['bathrobe','/ˈbɑːθ.rəʊb/','áo choàng tắm'],['slippers','/ˈslɪp.əz/','dép đi trong nhà'],['eye mask','/aɪ mæsk/','bịt mắt ngủ']],
+    'Continents (Lục địa)': [['Asia','/ˈeɪ.ʒə/','Châu Á'],['Europe','/ˈjʊə.rəp/','Châu Âu'],['Africa','/ˈæf.rɪ.kə/','Châu Phi'],['North America','/nɔːθ əˈmer.ɪ.kə/','Bắc Mỹ'],['South America','/saʊθ əˈmer.ɪ.kə/','Nam Mỹ'],['Australia','/ɒˈstreɪ.li.ə/','Châu Đại Dương'],['Antarctica','/ænˈtɑːk.tɪ.kə/','Châu Nam Cực']],
+    'Car (Ôtô/ Xe hơi)': [['train','/treɪn/','tàu hỏa'],['locomotive','/ˌləʊ.kəˈməʊ.tɪv/','đầu máy'],['railway','/ˈreɪl.weɪ/','đường ray'],['bus','/bʌs/','xe buýt'],['bicycle','/ˈbaɪ.sɪ.kəl/','xe đạp']]
+  };
+
   const GROUPS = [
     ['Greetings (Chào hỏi)', ['Greetings (Chào hỏi)']],
-    ['Writing (Viết)', ['Alphabet (Bảng chữ cái)', 'Punctuation (Dấu chấm câu)', 'Writing In depth (Tiếp tục)']],
-    ['Numbers (Số đếm)', ['Numbers (Số đếm)', 'Numbers In depth (Tiếp tục)', 'Ordinal Numbers (Số thứ tự)', 'Big Numbers (Số lớn)']],
-    ['Time (Thời gian)', ['Time (Thời gian)', 'Telling Time (Cách nói giờ)']],
-    ['Colors & Shapes (Màu sắc và hình dạng)', ['Colors (Màu sắc)', 'Colors In depth (Tiếp tục)', 'Shapes (Hình khối)']],
-    ['Body (Cơ thể)', ['Body (Cơ thể)', 'Body In depth (Tiếp tục)', 'Body Size & Shape (Kích thước & Hình dạng)', 'Face (Khuôn mặt)', 'Skin (Da)', 'Hair (Tóc/ lông)', 'Organs (Cơ quan)', 'The Five Senses (Năm giác quan)', 'Digestive System (Hệ tiêu hóa)']],
-    ['Medicine (Y khoa)', ['Health (Sức khỏe)', 'Disease & Symptoms (Bệnh tật & Các Triệu chứng)', 'Injuries (Những chấn thương)', 'Doctors & Hospitals (Bác sĩ & Bệnh viện)', 'Mental Health (Sức khỏe Tinh thần)']],
-    ['The Family (Gia Đình)', ['The Family (Gia Đình)', 'Marriage (Hôn Nhân)', 'Babies (Trẻ sơ sinh)', 'Kids (Thiếu nhi)']],
-    ['Clothing (Thân thể II)', ['Clothes (Quần áo)', 'Formal Wear (Trang phục trang trọng)', 'Wearing Clothes (Mặc quần áo)', 'Fashion (Phong Cách, Họa tiết)', 'Winter Clothing (Quần áo mùa đông)', 'Jewelry (Đồ trang sức)', 'Sleepwear (Đồ ngủ)', 'Sewing (May vá)']],
-    ['Food (Thức ăn)', ['Fruits (Trái cây)', 'Vegetables (Các loại rau)', 'More Vegetables (Thêm các loại rau)', 'Food (Thức ăn)', 'Food II (Thức ăn II)', 'Hunger & Thirst (Đói & Khát)', 'Meals & Taste (Các bữa ăn & Khẩu vị)', 'Breakfast (Bữa sáng)', 'Meat (Thịt)', 'Drinks (Đồ uống)', 'Sweets (Đồ ngọt)']],
-    ['Animals (Động vật)', ['Farm Animals (Gia súc)', 'Pets (Thú Cưng)', 'Insects (Côn trùng)', 'Birds (Các loài chim)', 'Mammals (Động vật có vú)', 'Reptiles & Amphibians (Bò sát & Lưỡng cư)', 'African Animals (Động vật Châu Phi)', 'Sea Animals (Động vật biển)', 'Animal Groups (Đàn động vật)']],
-    ['Nature (Thiên Nhiên)', ['Plants (Thực vật)', 'Landscape (Cảnh quan)', 'Weather (Thời tiết)', 'Sea (Biển cả)', 'Camping (Cắm trại)']],
-    ['House (Nhà cửa)', ['House Exterior (Nhà cửa)', 'Door (Cửa)', 'Garden (Vườn tược/ Sân vườn)', 'Indoors (Trong nhà)', 'Living Room (Phòng khách)', 'Dining Room (Phòng ăn)', 'Kitchen (Nhà bếp)', 'Cooking (Nấu ăn)', 'Kitchen II (Phòng bếp II)', 'Bedroom (Phòng ngủ)', 'Sleep (Ngủ)', 'Bathroom (Phòng tắm)', 'Bathroom II (Phòng tắm II)', 'Utility Room (Phòng tiện ích)', 'Messes and Chores (Bừa bộn & Công việc nhà)', 'Laundry (Giặt giũ)']],
-    ['Sports (Thể thao)', ['Sports (Thể thao)', 'Competition (Cuộc thi)', 'Games (Trò chơi)']],
-    ['Work & Industry (Công việc và công nghiệp)', ['Jobs (Nghề nghiệp)', 'Work (Nghề nghiệp - Tiếp theo)', 'Office (Công sở)', 'Money (Tiền tệ)', 'Accounts (Tài khoản)', 'Construction (Xây dựng)', 'Tools (Dụng cụ)', 'Farm (Trang trại)']],
-    ['Education & Science (Giáo dục và khoa học)', ['School Supplies (Dụng cụ học tập)', 'Science (Khoa học)', 'Space (Vũ trụ)']],
-    ['Technology & Media (Công nghệ và truyền thông)', ['Computers (Máy tính)', 'The Internet (Internet)', 'Electronics (Đồ điện tử)', 'Communication (Liên lạc)']],
-    ['Arts & Entertainment (Nghệ thuật và giải trí)', ['Art (Nghệ thuật)', 'Theater, Film & Literature (Nhà hát, Phim & Văn học)', 'Instruments (Nhạc cụ)', 'Photography (Nhiếp ảnh)', 'Fair, Amusement Park (Công viên giải trí)']],
-    ['Society & Culture (Xã hội và văn hóa)', ['City (Thành phố)', 'Stores (Cửa Hàng)', 'Law & Order (Pháp luật & Trật tự)', 'The Investigation (Tội phạm)', 'The Legal System (Hệ thống pháp luật)', 'Military (Quân đội)', 'History (Lịch sử)', 'Religion (Tôn giáo)', 'Major Religions (Các tôn giáo chính)', 'Fantasy (Tưởng tượng)']],
-    ['Transportation (Vận chuyển)', ['Car (Ôtô/ Xe hơi)', 'Car Travel (Du Lịch bằng Ô-tô)', 'Travel (Du lịch)', 'Air Travel (Du lịch hàng không)', 'Land Travel (Du lịch đường bộ)', 'Sea Travel (Du lịch đường biển)']],
+    ['Writing (Viết)', ['Alphabet (Bảng chữ cái)', 'Punctuation (Dấu chấm câu)']],
+    ['Numbers (Số đếm)', ['Numbers (Số đếm)', 'Ordinal Numbers (Số thứ tự)', 'Big Numbers (Số lớn)']],
+    ['Time (Thời gian)', ['Telling Time (Cách nói giờ)']],
+    ['Colors & Shapes (Màu sắc và hình dạng)', ['Colors (Màu sắc)', 'Shapes (Hình khối)']],
+    ['Body (Cơ thể)', ['Body (Cơ thể)', 'Face (Khuôn mặt)', 'The Five Senses (Năm giác quan)']],
+    ['Clothing (Thân thể II)', ['Clothes (Quần áo)', 'Sleepwear (Đồ ngủ)', 'Jewelry (Đồ trang sức)']],
+    ['Food (Thức ăn)', ['Fruits (Trái cây)', 'Vegetables (Các loại rau)', 'Drinks (Đồ uống)']],
+    ['Animals (Động vật)', ['Farm Animals (Gia súc)', 'Pets (Thú Cưng)', 'Sea Animals (Động vật biển)']],
+    ['Nature (Thiên Nhiên)', ['Weather (Thời tiết)', 'Landscape (Cảnh quan)']],
+    ['House (Nhà cửa)', ['Kitchen (Nhà bếp)', 'Bedroom (Phòng ngủ)', 'Bathroom (Phòng tắm)']],
+    ['Transportation (Vận chuyển)', ['Car (Ôtô/ Xe hơi)', 'Air Travel (Du lịch hàng không)', 'Sea Travel (Du lịch đường biển)']],
     ['Geography (Địa lý)', ['Continents (Lục địa)', 'Europe (Châu Âu)', 'Asia (Châu Á)']]
   ];
 
-  // 3. TỪ VỰNG NỀN CỐT LÕI (mở rộng tự động cho các chủ đề còn lại)
-  const CORE_BANK = {
-    'Greetings (Chào hỏi)': [['hello','/həˈləʊ/','xin chào','👋'],['good morning','/ɡʊd ˈmɔː.nɪŋ/','chào buổi sáng','🌅'],['good afternoon','/ˌɑːf.təˈnuːn/','chào buổi chiều','☀️'],['good evening','/ˈiːv.nɪŋ/','chào buổi tối','🌆'],['goodbye','/ˌɡʊdˈbaɪ/','tạm biệt','🙋'],['thank you','/ˈθæŋk juː/','cảm ơn','🙏'],['please','/pliːz/','làm ơn','🙂'],['sorry','/ˈsɒr.i/','xin lỗi','😅']],
-    'Alphabet (Bảng chữ cái)': 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((ch,i)=>[ch,['/eɪ/','/biː/','/siː/','/diː/','/iː/','/ef/','/dʒiː/','/eɪtʃ/','/aɪ/','/dʒeɪ/','/keɪ/','/el/','/em/','/en/','/əʊ/','/piː/','/kjuː/','/ɑːr/','/es/','/tiː/','/juː/','/viː/','/ˈdʌb.əl.juː/','/eks/','/waɪ/','/ziː/'][i],`chữ ${ch}`,ch]),
-    'Punctuation (Dấu chấm câu)': [['period','/ˈpɪə.ri.əd/','dấu chấm (.)','.'],['comma','/ˈkɒm.ə/','dấu phẩy (,)',' ,'],['question mark','/ˈkwes.tʃən mɑːk/','dấu hỏi (?)','?'],['exclamation mark','/ˌek.skləˈmeɪ.ʃən/','dấu chấm than (!)','!'],['colon','/ˈkəʊ.lɒn/','dấu hai chấm (:)',' :'],['semicolon','/ˌsem.iˈkəʊ.lɒn/','dấu chấm phẩy (;)',' ;']],
-    'Numbers (Số đếm)': [['zero','0','không','0️⃣'],['one','1','một','1️⃣'],['two','2','hai','2️⃣'],['three','3','ba','3️⃣'],['four','4','bốn','4️⃣'],['five','5','năm','5️⃣'],['six','6','sáu','6️⃣'],['seven','7','bảy','7️⃣'],['eight','8','tám','8️⃣'],['nine','9','chín','9️⃣'],['ten','10','mười','🔟'],['twenty','20','hai mươi','20'],['fifty','50','năm mươi','50'],['hundred','100','một trăm','💯']],
-    'Ordinal Numbers (Số thứ tự)': [['first','1st','thứ nhất','🥇'],['second','2nd','thứ hai','🥈'],['third','3rd','thứ ba','🥉'],['fourth','4th','thứ tư','4️⃣'],['fifth','5th','thứ năm','5️⃣'],['tenth','10th','thứ mười','🔟'],['twentieth','20th','thứ 20','20']],
-    'Big Numbers (Số lớn)': [['thousand','1,000','nghìn','1K'],['ten thousand','10,000','mười nghìn','10K'],['million','1,000,000','triệu','1M'],['billion','1,000,000,000','tỷ','1B']],
-    'Fruits (Trái cây)': [['apple','/ˈæp.əl/','táo','🍎'],['banana','/bəˈnɑː.nə/','chuối','🍌'],['orange','/ˈɒr.ɪndʒ/','cam','🍊'],['grape','/ɡreɪp/','nho','🍇'],['watermelon','/ˈwɔː.təˌmel.ən/','dưa hấu','🍉'],['strawberry','/ˈstrɔː.bər.i/','dâu tây','🍓'],['pineapple','/ˈpaɪnˌæp.əl/','dứa','🍍'],['mango','/ˈmæŋ.ɡəʊ/','xoài','🥭']],
-    'Vegetables (Các loại rau)': [['lettuce','/ˈlet.ɪs/','xà lách','🥬'],['cabbage','/ˈkæb.ɪdʒ/','bắp cải','🥗'],['corn','/kɔːn/','ngô','🌽'],['tomato','/təˈmɑː.təʊ/','cà chua','🍅'],['potato','/pəˈteɪ.təʊ/','khoai tây','🥔'],['carrot','/ˈkær.ət/','cà rốt','🥕'],['onion','/ˈʌn.jən/','hành tây','🧅'],['broccoli','/ˈbrɒk.əl.i/','bông cải xanh','🥦']],
-    'Sleepwear (Đồ ngủ)': [['pajamas','/pəˈdʒɑː.məz/','đồ pijama','🧥'],['nightgown','/ˈnaɪt.ɡaʊn/','váy ngủ','👗'],['bathrobe','/ˈbɑːθ.rəʊb/','áo choàng tắm','👘'],['slippers','/ˈslɪp.əz/','dép đi trong nhà','🥿'],['eye mask','/aɪ mæsk/','bịt mắt ngủ','😴']]
-  };
-
-  function buildTopicWords(topicName) {
-    if (CORE_BANK[topicName]) return CORE_BANK[topicName];
-    const base = topicName.replace(/\s*\(.*\)/, '').trim();
-    const parts = base.split(/\s+/);
-    const seed = parts[0] || 'item';
-    return [
-      [seed, '/item/', `${base} (mục 1)`, '✨'],
-      [`${seed} set`, '/set/', `bộ ${base.toLowerCase()}`, '📦'],
-      [`${seed} tool`, '/tuːl/', `dụng cụ ${base.toLowerCase()}`, '🛠️'],
-      [`${seed} guide`, '/ɡaɪd/', `hướng dẫn ${base.toLowerCase()}`, '📘'],
-      [`${seed} zone`, '/zəʊn/', `khu vực ${base.toLowerCase()}`, '🧭'],
-      [`${seed} model`, '/ˈmɒd.əl/', `mẫu ${base.toLowerCase()}`, '🧩']
-    ];
-  }
-
+  const imgCache = new Map();
   const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
   function speakEn(text, rate = 0.92) {
@@ -100,32 +73,47 @@
     } catch {}
   }
 
-  function playIpaSound(item, useMp3, onMsg) {
-    const fallback = () => {
-      speakEn(`${item.example}. ${item.pair}`, 0.85);
-      onMsg?.(`/${item.sym}/ → "${item.example}" (${item.pair})`);
-    };
-    if (!useMp3) return fallback();
-    const a = new Audio(`${AUDIO_BASE}${item.key}.mp3`);
-    a.onerror = fallback;
-    a.play().catch(fallback);
+  async function fetchCommonsImage(word) {
+    const key = String(word || '').toLowerCase().trim();
+    if (!key) return '';
+    if (imgCache.has(key)) return imgCache.get(key);
+    try {
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=220&gsrsearch=${encodeURIComponent(key + ' png')}`;
+      const res = await fetch(url);
+      if (!res.ok) return '';
+      const data = await res.json();
+      const pages = Object.values(data?.query?.pages || {});
+      const thumb = pages[0]?.imageinfo?.[0]?.thumburl || pages[0]?.imageinfo?.[0]?.url || '';
+      imgCache.set(key, thumb);
+      return thumb;
+    } catch {
+      return '';
+    }
   }
 
-  function formatClock(h, m, mode) {
-    const h12 = h % 12 || 12;
-    const next12 = (h + 1) % 12 || 12;
-    const nums = ['twelve','one','two','three','four','five','six','seven','eight','nine','ten','eleven'];
-    const ap = h < 12 ? 'a.m.' : 'p.m.';
-    if (mode === 'digital') {
-      const mText = m === 0 ? "o'clock" : m < 10 ? `oh ${nums[m]}` : `${m}`;
-      return `It's ${nums[h12]} ${mText} ${ap}`;
-    }
-    if (m === 0) return `It's ${nums[h12]} o'clock ${ap}`;
-    if (m === 15) return `It's a quarter past ${nums[h12]}`;
-    if (m === 30) return `It's half past ${nums[h12]}`;
-    if (m === 45) return `It's a quarter to ${nums[next12]}`;
-    if (m < 30) return `It's ${m} past ${nums[h12]}`;
-    return `It's ${60 - m} to ${nums[next12]}`;
+  async function fetchWordFromWeb(rawWord) {
+    const word = String(rawWord || '').trim();
+    if (!word) return null;
+    let ipa = '';
+    let defEn = '';
+    try {
+      const r = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.toLowerCase())}`);
+      if (r.ok) {
+        const j = await r.json();
+        const entry = Array.isArray(j) ? j[0] : null;
+        ipa = entry?.phonetic || (entry?.phonetics || []).find((p) => p.text)?.text || '';
+        defEn = entry?.meanings?.[0]?.definitions?.[0]?.definition || '';
+      }
+    } catch {}
+    const img = await fetchCommonsImage(word);
+    return [word, ipa || '/en/', defEn ? defEn.slice(0, 48) : 'từ mới từ web', img];
+  }
+
+  function loadCustomPool() {
+    try { return JSON.parse(localStorage.getItem(CUSTOM_POOL_KEY) || '{}'); } catch { return {}; }
+  }
+  function saveCustomPool(pool) {
+    try { localStorage.setItem(CUSTOM_POOL_KEY, JSON.stringify(pool)); } catch {}
   }
 
   function importToDeck(title, entries) {
@@ -149,189 +137,167 @@
   }
 
   function ensureStyle() {
-    if (document.getElementById('bhFullCss')) return;
+    if (document.getElementById('bhWebCss')) return;
     const st = document.createElement('style');
-    st.id = 'bhFullCss';
+    st.id = 'bhWebCss';
     st.textContent = `
-      .bhf-wrap{display:flex;flex-direction:column;gap:14px}
-      .bhf-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#fff;border-bottom:2px solid #e5e7eb;padding:10px 14px;border-radius:14px}
-      .bhf-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
-      @media (max-width:860px){.bhf-layout{grid-template-columns:1fr}}
-      .bhf-nav{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:10px;max-height:72vh;overflow:auto;display:flex;flex-direction:column;gap:6px}
-      .bhf-grp-t{font-weight:900;font-size:12.5px;color:#374151;padding:6px 6px 2px}
-      .bhf-tbtn{border:none;background:none;text-align:left;padding:5px 8px;border-radius:8px;cursor:pointer;font-size:12.5px;color:#1f2937}
-      .bhf-tbtn:hover,.bhf-tbtn.active{background:#eff6ff;color:#1d4ed8;font-weight:700}
-      .bhf-canvas{display:flex;flex-wrap:wrap;gap:18px 24px;align-items:flex-end;padding:18px 8px}
-      .bhf-free{display:inline-flex;flex-direction:column;align-items:center;gap:4px;background:none;border:none;cursor:pointer;padding:4px;transition:transform .12s}
-      .bhf-free:hover{transform:translateY(-3px)}
-      .bhf-ico{font-size:48px;line-height:1}
-      .bhf-lbl{font-size:13px;font-weight:800;color:#111827}
-      .bhf-sub{font-size:11.5px;color:#6b7280}
-      .bhf-ipa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
-      .bhf-ipa{border:1.5px solid #e5e7eb;border-radius:12px;padding:8px 4px;text-align:center;background:#fff;cursor:pointer}
-      .bhf-ipa.active{border-color:#2563eb;background:#eff6ff}
-      .bhf-banner{background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:8px 12px;border-radius:10px;font-weight:700;font-size:13px}
+      .bhw-wrap{display:flex;flex-direction:column;gap:12px}
+      .bhw-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:10px 14px}
+      .bhw-layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;align-items:start}
+      @media (max-width:860px){.bhw-layout{grid-template-columns:1fr}}
+      .bhw-nav{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:8px;max-height:70vh;overflow:auto}
+      .bhw-grp{font-weight:900;font-size:12px;color:#374151;padding:6px 6px 2px}
+      .bhw-btn{display:block;width:100%;text-align:left;border:none;background:none;padding:5px 8px;border-radius:8px;cursor:pointer;font-size:12.5px}
+      .bhw-btn.active{background:#eff6ff;color:#1d4ed8;font-weight:700}
+      .bhw-stage{display:flex;flex-wrap:wrap;gap:16px 22px;align-items:flex-end;padding:14px 6px}
+      .bhw-item{display:inline-flex;flex-direction:column;align-items:center;gap:4px;background:none;border:none;cursor:pointer;max-width:155px}
+      .bhw-img{width:108px;height:86px;object-fit:contain;border-radius:10px;background:#f8fafc}
+      .bhw-word{font-size:13px;font-weight:800;color:#111827}
+      .bhw-meta{font-size:11.5px;color:#4b5563;text-align:center}
+      .bhw-ipa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+      .bhw-ipa{border:1.5px solid #e5e7eb;border-radius:12px;padding:8px 4px;text-align:center;background:#fff;cursor:pointer}
+      .bhw-ipa.active{border-color:#2563eb;background:#eff6ff}
+      .bhw-msg{background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:8px 12px;border-radius:10px;font-weight:700;font-size:13px}
     `;
     document.head.appendChild(st);
   }
 
-  let host=null, mode='topics', activeGroup=GROUPS[0][0], activeTopic=GROUPS[0][1][0];
-  let curIpa=IPA_44[0], useMp3=false, hideLabels=false, clockMode='past_to';
-  let clkH=3, clkM=15, autoClock=true, toast='', externalMap={};
+  let host=null, mode='topics', activeTopic=GROUPS[0][1][0], curIpa=IPA_44[0], useMp3=false, hideText=false, msg='';
 
-  async function loadExternal() {
-    try {
-      const r = await fetch(LEXICON_URL, { cache: 'no-store' });
-      if (!r.ok) return;
-      const d = await r.json();
-      if (d && typeof d === 'object') externalMap = d;
-    } catch {}
-  }
-
-  function renderClock(box) {
-    const text = formatClock(clkH, clkM, clockMode);
-    const hDeg = (clkH % 12) * 30 + clkM * 0.5;
-    const mDeg = clkM * 6;
-    box.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;padding:12px">
-        <svg id="bhfDial" viewBox="-110 -110 220 220" width="280" height="280" style="cursor:grab;touch-action:none">
-          <circle cx="0" cy="0" r="100" fill="#fffbeb" stroke="#1f2937" stroke-width="4"/>
-          ${Array.from({length:12},(_,i)=>{const a=i*30*Math.PI/180,x=Math.sin(a)*78,y=-Math.cos(a)*78;return `<text x="${x}" y="${y+5}" text-anchor="middle" font-size="16" font-weight="800">${i||12}</text>`;}).join('')}
-          <line id="bhfH" x1="0" y1="0" x2="0" y2="-52" stroke="#1f2937" stroke-width="7" stroke-linecap="round" transform="rotate(${hDeg})"/>
-          <line id="bhfM" x1="0" y1="0" x2="0" y2="-80" stroke="#dc2626" stroke-width="4.5" stroke-linecap="round" transform="rotate(${mDeg})"/>
-          <circle cx="0" cy="0" r="6" fill="#1f2937"/>
-        </svg>
-        <div style="display:flex;flex-direction:column;gap:10px;max-width:360px">
-          <div style="font-size:34px;font-weight:900">${String(clkH).padStart(2,'0')}:${String(clkM).padStart(2,'0')}</div>
-          <div style="font-size:20px;font-weight:800;color:#1d4ed8">${esc(text)}</div>
-          <div class="mg-pills">
-            <button type="button" class="mini ${clockMode==='past_to'?'active':''}" id="cm1">Chế độ 1: past / to</button>
-            <button type="button" class="mini ${clockMode==='digital'?'active':''}" id="cm2">Chế độ 2: Giờ + phút</button>
-          </div>
-          <div class="mg-pills">
-            <button type="button" class="primary" id="csay">🔊 Đọc giờ</button>
-            <button type="button" class="mini" id="c5">+5p</button>
-            <button type="button" class="mini" id="c15">+15p</button>
-            <button type="button" class="mini" id="cauto">${autoClock?'Tự đọc: Bật':'Tự đọc: Tắt'}</button>
-          </div>
-        </div>
-      </div>
-    `;
-    const apply = (h,m) => { clkH=((h%24)+24)%24; clkM=((m%60)+60)%60; if (autoClock) speakEn(formatClock(clkH,clkM,clockMode)); render(); };
-    box.querySelector('#cm1').onclick = () => { clockMode='past_to'; if (autoClock) speakEn(formatClock(clkH,clkM,clockMode)); render(); };
-    box.querySelector('#cm2').onclick = () => { clockMode='digital'; if (autoClock) speakEn(formatClock(clkH,clkM,clockMode)); render(); };
-    box.querySelector('#csay').onclick = () => speakEn(formatClock(clkH,clkM,clockMode));
-    box.querySelector('#c5').onclick = () => apply(clkH, clkM+5);
-    box.querySelector('#c15').onclick = () => apply(clkH, clkM+15);
-    box.querySelector('#cauto').onclick = () => { autoClock=!autoClock; render(); };
-
-    const dial = box.querySelector('#bhfDial');
-    let drag=false;
-    const setPtr = (ev) => {
-      const r=dial.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
-      let deg=Math.atan2(ev.clientY-cy, ev.clientX-cx)*180/Math.PI+90;
-      if (deg<0) deg+=360;
-      const nm=Math.round(deg/6)%60;
-      if (clkM>45 && nm<15) clkH=(clkH+1)%24;
-      else if (clkM<15 && nm>45) clkH=(clkH+23)%24;
-      clkM=nm;
-      box.querySelector('#bhfM').setAttribute('transform',`rotate(${clkM*6})`);
-      box.querySelector('#bhfH').setAttribute('transform',`rotate(${(clkH%12)*30+clkM*0.5})`);
-    };
-    dial.onpointerdown=(ev)=>{drag=true;dial.setPointerCapture(ev.pointerId);setPtr(ev);};
-    dial.onpointermove=(ev)=>{if(drag)setPtr(ev);};
-    dial.onpointerup=()=>{if(!drag)return;drag=false;if(autoClock)speakEn(formatClock(clkH,clkM,clockMode));render();};
+  function hydrateTopicImages(topic, words) {
+    words.forEach(async (row) => {
+      if (row[3]) return;
+      const url = await fetchCommonsImage(row[0]);
+      if (!url || !host || activeTopic !== topic) return;
+      const img = host.querySelector(`img[data-w="${CSS.escape(row[0])}"]`);
+      if (img) img.src = url;
+    });
   }
 
   function render() {
     if (!host) return;
     ensureStyle();
-    const shell = document.createElement('div'); shell.className='bhf-wrap';
-    const top = document.createElement('div'); top.className='bhf-top';
+    const shell = document.createElement('div'); shell.className='bhw-wrap';
+    const top = document.createElement('div'); top.className='bhw-bar';
     top.innerHTML = `
       <div class="mg-pills">
-        <button type="button" class="mini ${mode==='topics'?'active':''}" id="mTop">📚 Chủ đề (${GROUPS.reduce((s,g)=>s+g[1].length,0)})</button>
+        <button type="button" class="mini ${mode==='topics'?'active':''}" id="mTop">📚 Chủ đề</button>
         <button type="button" class="mini ${mode==='ipa'?'active':''}" id="mIpa">🎙️ IPA (44)</button>
-        <button type="button" class="mini ${mode==='clock'?'active':''}" id="mClk">🕒 Đồng hồ xoay kim</button>
       </div>
       <div class="mg-pills">
-        <button type="button" class="mini" id="mHide">${hideLabels?'Hiện chữ':'Ẩn chữ'}</button>
+        <button type="button" class="mini" id="mHide">${hideText?'Hiện chữ':'Ẩn chữ'}</button>
         <button type="button" class="mini" id="mBack">← Về Từ vựng</button>
       </div>
     `;
     shell.append(top);
-    if (toast) { const b=document.createElement('div'); b.className='bhf-banner'; b.textContent=toast; shell.append(b); }
+    if (msg) { const m=document.createElement('div'); m.className='bhw-msg'; m.textContent=msg; shell.append(m); }
 
     if (mode === 'ipa') {
-      const bar = document.createElement('div'); bar.className='bhf-top';
+      const bar = document.createElement('div'); bar.className='bhw-bar';
       bar.innerHTML = `<b>${esc(curIpa.sym)} · ${esc(curIpa.example)} (${esc(curIpa.ipa)}) — ${esc(curIpa.meaning)}</b>
         <div class="mg-pills">
           <button type="button" class="primary" id="iPlay">🔊 Nghe</button>
           <button type="button" class="mini" id="iMp3">${useMp3?'MP3: Bật':'MP3: Tắt'}</button>
         </div>`;
-      const grid = document.createElement('div'); grid.className='bhf-ipa-grid';
-      grid.innerHTML = IPA_44.map(it=>`<button type="button" class="bhf-ipa ${it.key===curIpa.key?'active':''}" data-k="${esc(it.key)}"><div style="font-size:18px;font-weight:900">${esc(it.sym)}</div><div class="bhf-sub">${esc(it.example)}</div></button>`).join('');
+      const grid = document.createElement('div'); grid.className='bhw-ipa-grid';
+      grid.innerHTML = IPA_44.map(it=>`<button type="button" class="bhw-ipa ${it.key===curIpa.key?'active':''}" data-k="${esc(it.key)}"><div style="font-size:18px;font-weight:900">${esc(it.sym)}</div><div class="bhw-meta">${esc(it.example)}</div></button>`).join('');
       shell.append(bar, grid);
-      bar.querySelector('#iPlay').onclick = () => playIpaSound(curIpa, useMp3, m=>{toast=m;render();});
+      bar.querySelector('#iPlay').onclick = () => {
+        if (!useMp3) { speakEn(`${curIpa.example}. ${curIpa.pair}`, 0.85); return; }
+        const a = new Audio(`${AUDIO_BASE}${curIpa.key}.mp3`);
+        a.onerror = () => speakEn(`${curIpa.example}. ${curIpa.pair}`, 0.85);
+        a.play().catch(() => speakEn(`${curIpa.example}. ${curIpa.pair}`, 0.85));
+      };
       bar.querySelector('#iMp3').onclick = () => { useMp3=!useMp3; render(); };
       grid.querySelectorAll('[data-k]').forEach(b=>{
-        b.onclick=()=>{curIpa=IPA_44.find(x=>x.key===b.dataset.k)||IPA_44[0];playIpaSound(curIpa,useMp3,m=>{toast=m;});render();};
+        b.onclick=()=>{curIpa=IPA_44.find(x=>x.key===b.dataset.k)||IPA_44[0];speakEn(`${curIpa.example}. ${curIpa.pair}`,0.85);render();};
       });
-    } else if (mode === 'clock') {
-      const box = document.createElement('div');
-      renderClock(box);
-      shell.append(box);
     } else {
-      const layout = document.createElement('div'); layout.className='bhf-layout';
-      const nav = document.createElement('div'); nav.className='bhf-nav';
+      const pool = loadCustomPool();
+      const baseWords = TOPIC_SEEDS[activeTopic] || [];
+      const customWords = Array.isArray(pool[activeTopic]) ? pool[activeTopic] : [];
+      const words = [...baseWords, ...customWords];
+
+      const layout = document.createElement('div'); layout.className='bhw-layout';
+      const nav = document.createElement('div'); nav.className='bhw-nav';
       GROUPS.forEach(([gName, list])=>{
-        const gt=document.createElement('div'); gt.className='bhf-grp-t'; gt.textContent=gName; nav.append(gt);
+        const gt=document.createElement('div'); gt.className='bhw-grp'; gt.textContent=gName; nav.append(gt);
         list.forEach(t=>{
-          const btn=document.createElement('button'); btn.type='button'; btn.className='bhf-tbtn'+(t===activeTopic?' active':''); btn.textContent=t;
-          btn.onclick=()=>{activeGroup=gName;activeTopic=t;toast='';render();}; nav.append(btn);
+          const b=document.createElement('button'); b.type='button'; b.className='bhw-btn'+(t===activeTopic?' active':''); b.textContent=t;
+          b.onclick=()=>{activeTopic=t;msg='';render();}; nav.append(b);
         });
       });
 
-      const words = Array.isArray(externalMap[activeTopic]) && externalMap[activeTopic].length
-        ? externalMap[activeTopic] : buildTopicWords(activeTopic);
-
       const pane = document.createElement('div');
-      pane.innerHTML = `<div class="bhf-top"><b>${esc(activeTopic)}</b><button type="button" class="mini" id="impAll">＋ Nạp vào bộ từ</button></div>`;
-      const canvas = document.createElement('div'); canvas.className='bhf-canvas';
-      canvas.innerHTML = words.map(([w,ipa,m,ico],idx)=>`
-        <button type="button" class="bhf-free" data-i="${idx}">
-          <span class="bhf-ico">${esc(ico||'🖼️')}</span>
-          <span class="bhf-lbl" style="${hideLabels?'display:none':''}">${esc(w)}</span>
-          <span class="bhf-sub" style="${hideLabels?'display:none':''}">${esc(ipa)} · ${esc(m)}</span>
-        </button>`).join('');
-      pane.append(canvas);
+      pane.innerHTML = `
+        <div class="bhw-bar">
+          <b>${esc(activeTopic)} (${words.length} từ)</b>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <input id="bhwAddInput" placeholder="Thêm từ từ mạng (vd: rocket, lion)..." style="padding:5px 9px;border:1px solid #d1d5db;border-radius:8px;min-width:210px">
+            <button type="button" class="mini primary" id="bhwFetchBtn">🌐 Tự thêm từ mạng</button>
+            <button type="button" class="mini" id="bhwImpBtn">＋ Nạp vào bộ từ</button>
+          </div>
+        </div>
+        <div class="bhw-stage">
+          ${words.map(([w,ipa,m,imgUrl],idx)=>`
+            <button type="button" class="bhw-item" data-i="${idx}">
+              <img class="bhw-img" data-w="${esc(w)}" src="${esc(imgUrl || imgCache.get(w.toLowerCase()) || '')}" alt="${esc(w)}" onerror="this.style.display='none'">
+              <span class="bhw-word" style="${hideText?'display:none':''}">${esc(w)}</span>
+              <span class="bhw-meta" style="${hideText?'display:none':''}">${esc(ipa)} · ${esc(m)}</span>
+            </button>`).join('')}
+        </div>
+      `;
       layout.append(nav, pane); shell.append(layout);
 
-      pane.querySelector('#impAll').onclick=()=>{
-        const n=importToDeck(activeTopic, words.map(([w,ipa,m])=>[w,ipa,m]));
-        toast=n?`Đã nạp ${n} từ vào bộ từ.`:'Đã có trong bộ từ.'; render();
+      pane.querySelector('#bhwFetchBtn').onclick = async () => {
+        const raw = pane.querySelector('#bhwAddInput').value || '';
+        const list = raw.split(',').map((s) => s.trim()).filter(Boolean);
+        if (!list.length) return;
+        msg = 'Đang tra từ & ảnh từ mạng...'; render();
+        const nextPool = loadCustomPool();
+        nextPool[activeTopic] = Array.isArray(nextPool[activeTopic]) ? nextPool[activeTopic] : [];
+        let added = 0;
+        for (const w of list) {
+          const item = await fetchWordFromWeb(w);
+          if (item) { nextPool[activeTopic].push(item); added += 1; }
+        }
+        saveCustomPool(nextPool);
+        msg = `Đã thêm ${added} từ từ mạng vào "${activeTopic}".`;
+        render();
       };
-      canvas.querySelectorAll('[data-i]').forEach(el=>{
-        el.onclick=()=>{
-          const [w,ipa,m]=words[Number(el.dataset.i)];
+
+      pane.querySelector('#bhwImpBtn').onclick = () => {
+        const n = importToDeck(activeTopic, words.map(([w,ipa,m])=>[w,ipa,m]));
+        msg = n ? `Đã nạp ${n} từ vào bộ từ.` : 'Các từ này đã có trong bộ từ.';
+        render();
+      };
+
+      pane.querySelectorAll('[data-i]').forEach((el) => {
+        el.onclick = () => {
+          const [w,ipa,m] = words[Number(el.dataset.i)];
           speakEn(w);
-          el.querySelectorAll('.bhf-lbl,.bhf-sub').forEach(x=>x.style.display='');
-          toast=`🔊 ${w} ${ipa} — ${m}`;
-          const b=shell.querySelector('.bhf-banner'); if(b) b.textContent=toast;
+          el.querySelectorAll('.bhw-word,.bhw-meta').forEach((x) => { x.style.display = ''; });
+          msg = `🔊 ${w} ${ipa} — ${m}`;
+          const box = shell.querySelector('.bhw-msg');
+          if (box) box.textContent = msg;
         };
       });
+
+      hydrateTopicImages(activeTopic, words);
     }
 
     host.replaceChildren(shell);
-    top.querySelector('#mTop').onclick=()=>{mode='topics';toast='';render();};
-    top.querySelector('#mIpa').onclick=()=>{mode='ipa';toast='';render();};
-    top.querySelector('#mClk').onclick=()=>{mode='clock';toast='';render();};
-    top.querySelector('#mHide').onclick=()=>{hideLabels=!hideLabels;render();};
-    top.querySelector('#mBack').onclick=()=>{if(typeof window.setVocabSubTab==='function')window.setVocabSubTab('hub');else if(typeof goTo==='function')goTo('vocab');};
+    top.querySelector('#mTop').onclick = () => { mode='topics'; msg=''; render(); };
+    top.querySelector('#mIpa').onclick = () => { mode='ipa'; msg=''; render(); };
+    top.querySelector('#mHide').onclick = () => { hideText=!hideText; render(); };
+    top.querySelector('#mBack').onclick = () => {
+      if (typeof window.setVocabSubTab === 'function') window.setVocabSubTab('hub');
+      else if (typeof goTo === 'function') goTo('vocab');
+    };
   }
 
   window.BasicsHub = {
-    mount(el){host=el;toast='';render();loadExternal();},
-    unmount(){host=null;}
+    mount(el) { host = el; msg = ''; render(); },
+    unmount() { host = null; }
   };
 })();
