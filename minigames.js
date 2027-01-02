@@ -185,6 +185,7 @@
         if (!includeMastered && mastered) continue;
         list.push({
           deckId: d.id,
+          deckName: d.name || '',
           card: c,
           word,
           ipa: String(c.ipa || c.phonetic || '').trim(),
@@ -219,12 +220,13 @@
   }
 
   const cfg = {
-    mode: 'meaning_to_word',
+    mode: 'word_to_meaning',
     hint: 'medium',
     speed: 3,
     lives: 3,
     count: 20,
     includeMastered: false,
+    music: true,
     sound: true
   };
 
@@ -233,6 +235,13 @@
   let lastTs = 0;
   let hostEl = null;
   let activeBgObs = null;
+
+  const escCat = (v) => String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
   function stopLoop() {
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
@@ -258,16 +267,16 @@
     } else if (cfg.hint === 'medium') {
       revealed.add(0);
     }
-    const lanes = [0.2, 0.52, 0.8];
+    const lanes = [0.22, 0.52, 0.8];
     const laneX = lanes[idx % lanes.length] * canvasW;
     return {
       item,
       answer,
       chars,
       revealed,
-      x: Math.max(110, Math.min(canvasW - 110, laneX + (Math.random() * 40 - 20))),
-      y: -40 - idx * 75,
-      speed: (18 + cfg.speed * 7) * (0.85 + Math.random() * 0.3)
+      x: Math.max(120, Math.min(canvasW - 120, laneX + (Math.random() * 36 - 18))),
+      y: -44 - idx * 80,
+      speed: (14 + cfg.speed * 6.5) * (0.86 + Math.random() * 0.28)
     };
   }
 
@@ -293,7 +302,7 @@
 
   function startGame() {
     const pool = flattenPool(cfg.includeMastered);
-    const limit = Math.min(cfg.count, Math.max(pool.length, 6));
+    const limit = cfg.count >= 999 ? pool.length : Math.min(cfg.count, Math.max(pool.length, 6));
     const canvas = $('mgCanvas');
     const w = canvas ? canvas.clientWidth || 760 : 760;
     const used = new Set();
@@ -331,11 +340,48 @@
     ctx.closePath();
   }
 
+  function drawCatHero(ctx, catX, catY, mood) {
+    ctx.save();
+    ctx.fillStyle = '#e5a93c';
+    roundRect(ctx, catX + 34, catY - 46, 16, 46, 8);
+    ctx.fill();
+    ctx.fillStyle = '#2a9d8f';
+    ctx.fillRect(catX + 36, catY - 30, 12, 6);
+    ctx.fillRect(catX + 36, catY - 18, 12, 6);
+
+    ctx.fillStyle = '#7e848d';
+    ctx.beginPath();
+    ctx.ellipse(catX, catY, 46, 36, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(catX + dir * 24, catY - 22);
+      ctx.lineTo(catX + dir * 35, catY - 46);
+      ctx.lineTo(catX + dir * 6, catY - 32);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#e63946';
+    roundRect(ctx, catX - 40, catY - 20, 80, 11, 5);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.font = '800 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('★', catX, catY - 10);
+
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 15px sans-serif';
+    ctx.fillText(mood === 'sad' ? '╥ ╥' : mood === 'happy' ? '^ ◡ ^' : '• ◡ •', catX, catY + 8);
+    ctx.restore();
+  }
+
   function drawScene(canvas) {
     if (!canvas || !state) return;
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth || 760;
-    const h = canvas.clientHeight || 420;
+    const h = canvas.clientHeight || 460;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
@@ -344,184 +390,128 @@
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    const theme = THEMES.find((x) => x[0] === bgCfg.bg) || THEMES[0];
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, bgCfg.night ? '#201d34' : theme[3]);
-    sky.addColorStop(1, bgCfg.night ? '#3b335c' : theme[4]);
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.78);
+    sky.addColorStop(0, bgCfg.night ? '#262b44' : '#cfe2f3');
+    sky.addColorStop(1, bgCfg.night ? '#3d456b' : '#edf4fa');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    const tick = bgCfg.motion ? performance.now() * 0.02 : 0;
-    if (theme[5] === 'rain') {
-      ctx.strokeStyle = 'rgba(120,150,185,.45)';
-      for (let i = 0; i < 28; i++) {
-        const rx = ((i * 57 + tick * 2) % (w + 60)) - 30;
-        const ry = (i * 41 + tick * 7) % h;
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 6, ry + 14);
-        ctx.stroke();
-      }
-    } else if (theme[5] === 'snow' || theme[5] === 'stars') {
-      ctx.fillStyle = 'rgba(255,255,255,.85)';
-      for (let i = 0; i < 24; i++) {
-        const sx = (i * 73) % w;
-        const sy = theme[5] === 'snow' ? (i * 39 + tick * 2.5) % h : (i * 53) % (h * 0.7);
-        ctx.beginPath();
-        ctx.arc(sx, sy, theme[5] === 'snow' ? 3 : 1.8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    ctx.fillStyle = '#fff3b0';
+    ctx.fillStyle = 'rgba(255, 243, 196, 0.85)';
     ctx.beginPath();
-    ctx.arc(w - 90, 74, 34, 0, Math.PI * 2);
+    ctx.arc(w - 92, 74, 34, 0, Math.PI * 2);
     ctx.fill();
 
-    const roofY = h - 98;
-    const houseW = 92;
-    for (let x = 0; x < w + houseW; x += houseW) {
-      ctx.fillStyle = '#f8e9df';
-      ctx.fillRect(x, roofY + 28, houseW - 8, 74);
-      ctx.fillStyle = (Math.floor(x / houseW) % 2 === 0) ? '#d98a82' : '#7f9bc4';
-      ctx.beginPath();
-      ctx.moveTo(x - 6, roofY + 28);
-      ctx.lineTo(x + (houseW - 8) / 2, roofY);
-      ctx.lineTo(x + houseW - 2, roofY + 28);
-      ctx.closePath();
+    const tick = bgCfg.motion ? performance.now() * 0.015 : 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (let i = 0; i < 3; i++) {
+      const cx = ((i * 250 + tick) % (w + 140)) - 70;
+      const cy = 62 + i * 54;
+      roundRect(ctx, cx, cy, 86, 20, 10);
       ctx.fill();
-      ctx.strokeStyle = '#4a3560';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, roofY + 28, houseW - 8, 74);
     }
 
-    const catchLine = h - 102;
-    ctx.strokeStyle = 'rgba(74,53,96,.35)';
-    ctx.setLineDash([6, 6]);
-    ctx.beginPath();
-    ctx.moveTo(0, catchLine);
-    ctx.lineTo(w, catchLine);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    const baseY = h - 78;
+    const houseW = 104;
+    const palette = [
+      ['#f3d5c8', '#e29578'],
+      ['#f7ede2', '#8ecae6'],
+      ['#e9d8a6', '#d4a373'],
+      ['#fde2e4', '#f28482']
+    ];
+    for (let x = -12; x < w + houseW; x += houseW) {
+      const p = palette[Math.abs(Math.floor(x / houseW)) % palette.length];
+      ctx.fillStyle = p[0];
+      ctx.fillRect(x, baseY - 46, houseW - 10, 48);
+      ctx.fillStyle = p[1];
+      ctx.beginPath();
+      ctx.moveTo(x - 6, baseY - 46);
+      ctx.lineTo(x + (houseW - 10) / 2, baseY - 78);
+      ctx.lineTo(x + houseW - 4, baseY - 46);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#f2b8c6';
+    ctx.fillRect(0, baseY, w, 78);
+    ctx.fillStyle = '#e5989b';
+    ctx.fillRect(0, baseY, w, 6);
 
     for (const b of state.bubbles) {
-      const boxW = Math.min(240, Math.max(130, b.chars.length * 24 + 28));
-      const boxH = 74;
-      const bx = b.x - boxW / 2;
-      const by = b.y;
-
-      ctx.fillStyle = '#cfe8e4';
-      ctx.strokeStyle = '#4a3560';
-      ctx.lineWidth = 2;
-      roundRect(ctx, bx, by, boxW, boxH, 16);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#243447';
-      ctx.font = '800 15px Nunito, sans-serif';
-      ctx.textAlign = 'center';
       const label = cfg.mode === 'audio_to_word'
-        ? '🔊 Nghe từ tiếng Anh'
+        ? '🔊 Nghe từ'
         : cfg.mode === 'word_to_meaning'
           ? b.item.word
           : b.item.meaning;
-      ctx.fillText(label.slice(0, 28), b.x, by + 24);
+      const boxW = Math.min(230, Math.max(122, label.length * 10 + 36));
+      const boxH = 44;
+      const bx = b.x - boxW / 2;
+      const by = b.y;
+
+      ctx.fillStyle = '#d8ece8';
+      ctx.strokeStyle = '#3d7a74';
+      ctx.lineWidth = 2;
+      roundRect(ctx, bx, by, boxW, boxH, 20);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#1f2937';
+      ctx.font = '800 16px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label.slice(0, 26), b.x, by + 28);
 
       if (b.item.ipa && cfg.mode !== 'audio_to_word') {
-        ctx.fillStyle = '#5a6b7c';
-        ctx.font = '700 11px Nunito, sans-serif';
-        ctx.fillText(b.item.ipa, b.x, by + 40);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '700 12px Nunito, sans-serif';
+        ctx.fillText(b.item.ipa, b.x, by + boxH + 16);
       }
 
-      const totalChars = b.chars.length;
-      const maxBarW = boxW - 20;
-      const gap = totalChars > 16 ? 1.5 : 3;
-      const slotW = Math.max(7, Math.min(18, Math.floor((maxBarW - gap * (totalChars - 1)) / Math.max(1, totalChars))));
-      const barW = totalChars * slotW + (totalChars - 1) * gap;
-      const startX = b.x - barW / 2;
-
-      for (let i = 0; i < totalChars; i++) {
-        const ch = b.chars[i];
-        if (ch === ' ') continue;
-        const isHint = b.revealed.has(i);
-        const rx = startX + i * (slotW + gap);
-        const ry = by + 47;
-        ctx.fillStyle = isHint ? '#ffd166' : '#ffffff';
-        ctx.strokeStyle = '#4a3560';
-        ctx.lineWidth = 1.3;
-        roundRect(ctx, rx, ry, slotW, 18, 3);
+      const total = b.chars.length;
+      const slotW = 18;
+      const gap = 4;
+      const totalW = total * slotW + (total - 1) * gap;
+      const sx = b.x - totalW / 2;
+      for (let i = 0; i < total; i++) {
+        if (b.chars[i] === ' ') continue;
+        const open = b.revealed.has(i);
+        const rx = sx + i * (slotW + gap);
+        const ry = by + boxH + (b.item.ipa ? 24 : 10);
+        ctx.fillStyle = open ? '#f59e0b' : '#ffffff';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.4;
+        roundRect(ctx, rx, ry, slotW, 20, 4);
         ctx.fill();
         ctx.stroke();
-        if (isHint) {
-          ctx.fillStyle = '#4a3560';
-          ctx.font = `800 ${Math.min(12, Math.max(9, slotW - 2))}px Baloo 2, sans-serif`;
-          ctx.fillText(ch.toUpperCase(), rx + slotW / 2, ry + 12.5);
+        if (open) {
+          ctx.fillStyle = '#fff';
+          ctx.font = '800 11px Nunito, sans-serif';
+          ctx.fillText(b.chars[i].toUpperCase(), rx + slotW / 2, ry + 14);
         }
       }
     }
 
     const catX = w / 2;
-    const catY = h - 42;
-    ctx.fillStyle = '#7d828c';
-    ctx.strokeStyle = '#4a3560';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.ellipse(catX, catY, 38, 30, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    for (const dir of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(catX + dir * 24, catY - 18);
-      ctx.lineTo(catX + dir * 32, catY - 40);
-      ctx.lineTo(catX + dir * 8, catY - 27);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = '#e63946';
-    ctx.fillRect(catX - 34, catY - 14, 68, 8);
-
-    ctx.fillStyle = '#fff';
-    ctx.font = '800 14px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(state.catMood === 'sad' ? '╥ ╥' : state.catMood === 'happy' ? '^ ◡ ^' : '• ◡ •', catX, catY + 5);
+    const catY = baseY - 12;
+    drawCatHero(ctx, catX, catY, state.catMood);
 
     if (state.missedItem && state.missedTimer > 0) {
       const m = state.missedItem;
-      const bw = Math.min(280, Math.max(150, m.word.length * 11 + 56));
-      const bh = m.ipa ? 62 : 48;
-      const bx = catX - bw / 2;
-      const by = catY - 46 - bh;
       ctx.save();
       ctx.globalAlpha = Math.min(1, state.missedTimer / 0.6);
       ctx.fillStyle = '#fff9db';
-      ctx.strokeStyle = '#4a3560';
-      ctx.lineWidth = 2;
-      roundRect(ctx, bx, by, bw, bh, 14);
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 1.8;
+      roundRect(ctx, catX - 135, catY - 110, 270, 44, 12);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#4a3560';
-      ctx.font = '800 16px Baloo 2, sans-serif';
-      ctx.fillText(m.word, catX, by + 21);
-      if (m.ipa) {
-        ctx.fillStyle = '#8a769c';
-        ctx.font = '700 11px Nunito, sans-serif';
-        ctx.fillText(m.ipa, catX, by + 36);
-        ctx.fillStyle = '#4a3560';
-        ctx.font = '700 12px Nunito, sans-serif';
-        ctx.fillText(m.meaning.slice(0, 32), catX, by + 52);
-      } else {
-        ctx.fillStyle = '#4a3560';
-        ctx.font = '700 12px Nunito, sans-serif';
-        ctx.fillText(m.meaning.slice(0, 32), catX, by + 39);
-      }
+      ctx.fillStyle = '#292524';
+      ctx.font = '800 13px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${m.word} — ${m.meaning}`.slice(0, 42), catX, catY - 83);
       ctx.restore();
     }
 
     if (state.flash > 0) {
-      ctx.fillStyle = `rgba(140, 224, 184, ${state.flash * 0.35})`;
+      ctx.fillStyle = `rgba(134, 239, 172, ${state.flash * 0.25})`;
       ctx.fillRect(0, 0, w, h);
     }
     ctx.restore();
@@ -535,17 +525,17 @@
 
     const canvas = $('mgCanvas');
     const w = canvas ? canvas.clientWidth || 760 : 760;
-    const h = canvas ? canvas.clientHeight || 420 : 420;
+    const h = canvas ? canvas.clientHeight || 460 : 460;
 
     if (!state.paused && !state.gameOver) {
       if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 2.4);
-      if (state.catTimer > 0 && --state.catTimer <= 0) state.catMood = 'normal';
+      if (state.catTimer > 0 && (state.catTimer -= dt) <= 0) state.catMood = 'normal';
       if (state.missedTimer > 0 && (state.missedTimer -= dt) <= 0) state.missedItem = null;
 
       for (let i = 0; i < state.bubbles.length; i++) {
         const b = state.bubbles[i];
         b.y += b.speed * (1 + (state.level - 1) * 0.08) * dt;
-        if (b.y > h - 130) {
+        if (b.y > h - 145) {
           markCardSrs(b.item, false);
           beep('miss', cfg.sound);
           state.streak = 0;
@@ -579,7 +569,7 @@
     const hud = $('mgHudStats');
     if (!hud || !state) return;
     const hearts = cfg.lives >= 999 ? '∞' : '❤️'.repeat(Math.max(0, state.lives));
-    hud.textContent = `⭐ Điểm ${state.score} · 👑 Cấp ${state.level} · 🔥 Chuỗi ${state.streak} · ✓ Bắt được ${state.caught}/${state.totalTarget} · ${hearts}`;
+    hud.textContent = `⭐ ${state.score} · 🔥 x${state.streak} · ✓ ${state.caught}/${state.totalTarget} · ${hearts}`;
   }
 
   function checkAnswer(val) {
@@ -624,13 +614,7 @@
     const t = THEMES.find((x) => x[0] === id) || THEMES[0];
     const c1 = night ? '#242138' : t[3];
     const c2 = night ? '#3c345c' : t[4];
-    let extra = '';
-    if (t[5] === 'cat') extra = '<circle cx="30" cy="48" r="12" fill="#6f737d"/><circle cx="23" cy="38" r="4" fill="#6f737d"/><circle cx="37" cy="38" r="4" fill="#6f737d"/><circle cx="88" cy="20" r="3" fill="#ffd166"/><circle cx="106" cy="29" r="2.5" fill="#ffd166"/>';
-    if (t[5] === 'rain') extra = '<path d="M18 10L12 24M44 14L38 28M70 8L64 22M96 16L90 30M28 36L22 50M58 34L52 48M86 38L80 52" stroke="#7c98b3" stroke-width="2" stroke-linecap="round"/>';
-    if (t[5] === 'snow') extra = '<circle cx="24" cy="18" r="2.5" fill="#fff"/><circle cx="62" cy="14" r="2" fill="#fff"/><circle cx="98" cy="26" r="3" fill="#fff"/><circle cx="46" cy="42" r="2.2" fill="#fff"/><circle cx="84" cy="46" r="2" fill="#fff"/>';
-    if (t[5] === 'stars') extra = '<circle cx="26" cy="18" r="1.8" fill="#fff6b3"/><circle cx="72" cy="14" r="1.4" fill="#fff"/><circle cx="104" cy="34" r="2" fill="#fff6b3"/><circle cx="52" cy="42" r="1.5" fill="#fff"/>';
-    if (t[5] === 'clouds') extra = '<rect x="18" y="20" width="34" height="8" rx="4" fill="#fff" opacity=".8"/><rect x="74" y="32" width="38" height="8" rx="4" fill="#fff" opacity=".7"/>';
-    return `<svg viewBox="0 0 130 62" width="100%" height="62" style="display:block;border-radius:10px;border:1px dashed rgba(74,53,96,.25)"><defs><linearGradient id="g_${id}_${night ? 1 : 0}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="130" height="62" fill="url(#g_${id}_${night ? 1 : 0})"/>${extra}</svg>`;
+    return `<svg viewBox="0 0 130 62" width="100%" height="62" style="display:block;border-radius:10px"><defs><linearGradient id="g_${id}_${night ? 1 : 0}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="130" height="62" fill="url(#g_${id}_${night ? 1 : 0})"/></svg>`;
   }
 
   function applyThemeNow() {
@@ -655,43 +639,22 @@
         <button type="button" class="mg-pill ${bgCfg.night ? 'active' : ''}" id="mgNight">🌙 Ban đêm</button>
       </div>
       <div class="mg-bg-grid" id="mgBgGrid"></div>
-      <div class="mg-row"><b>Cỡ nội dung</b><div class="mg-pills">${[['sm','Nhỏ'],['md','Vừa'],['lg','Lớn']].map(([k,l])=>`<button type="button" class="mg-pill ${bgCfg.size===k?'active':''}" data-sz="${k}">${l}</button>`).join('')}</div></div>
-      <div class="mg-row"><div><b>Chuyển động</b><div class="sub">Mây trôi, mưa rơi, sao lấp lánh, cực quang.</div></div><button type="button" class="mg-switch ${bgCfg.motion?'on':''}" data-sw="motion"></button></div>
-      <div class="mg-row"><div><b>Âm thanh khi bấm</b><div class="sub">Chuông khi bắt trúng, cảnh báo khi trượt.</div></div><button type="button" class="mg-switch ${bgCfg.sfx?'on':''}" data-sw="sfx"></button></div>
-      <div class="mg-row"><div><b>Tiếng gõ phím</b><div class="sub">Kêu mỗi lần gõ một chữ. Bấm kiểu để nghe thử.</div></div><button type="button" class="mg-switch ${bgCfg.keySoundOn?'on':''}" data-sw="keySoundOn"></button></div>
+      <div class="mg-row"><div><b>Tiếng gõ phím</b></div><button type="button" class="mg-switch ${bgCfg.keySoundOn ? 'on' : ''}" data-sw="keySoundOn"></button></div>
       <div class="mg-ks-grid" id="mgKsGrid"></div>
     `;
     back.appendChild(sheet);
     document.body.appendChild(back);
-
-    const drawCards = () => {
-      const grid = sheet.querySelector('#mgBgGrid');
-      grid.innerHTML = THEMES.map(([id, name, desc]) => `
-        <button type="button" class="mg-bg-card ${bgCfg.bg===id?'active':''}" data-bg="${id}">
-          ${svgPreview(id, bgCfg.night)}<b>${name}</b><small>${desc}</small>
-        </button>`).join('');
-      grid.querySelectorAll('[data-bg]').forEach((el) => {
-        el.onclick = () => { bgCfg.bg = el.dataset.bg; saveBgCfg(); drawCards(); applyThemeNow(); };
-      });
-      const ks = sheet.querySelector('#mgKsGrid');
-      ks.innerHTML = KEY_SOUNDS.map(([id, name]) => `
-        <button type="button" class="mg-pill ${bgCfg.keySound===id?'active':''}" data-ks="${id}">${name}</button>`).join('');
-      ks.querySelectorAll('[data-ks]').forEach((el) => {
-        el.onclick = () => { bgCfg.keySound = el.dataset.ks; bgCfg.keySoundOn = true; saveBgCfg(); playKeySound(); drawCards(); };
-      });
-    };
-    drawCards();
-
+    const grid = sheet.querySelector('#mgBgGrid');
+    grid.innerHTML = THEMES.map(([id, name, desc]) => `<button type="button" class="mg-bg-card ${bgCfg.bg === id ? 'active' : ''}" data-bg="${id}">${svgPreview(id, bgCfg.night)}<b>${name}</b><small>${desc}</small></button>`).join('');
+    grid.querySelectorAll('[data-bg]').forEach((el) => { el.onclick = () => { bgCfg.bg = el.dataset.bg; saveBgCfg(); openBgSheet(); }; });
+    const ks = sheet.querySelector('#mgKsGrid');
+    ks.innerHTML = KEY_SOUNDS.map(([id, name]) => `<button type="button" class="mg-pill ${bgCfg.keySound === id ? 'active' : ''}" data-ks="${id}">${name}</button>`).join('');
+    ks.querySelectorAll('[data-ks]').forEach((el) => { el.onclick = () => { bgCfg.keySound = el.dataset.ks; bgCfg.keySoundOn = true; saveBgCfg(); playKeySound(); openBgSheet(); }; });
     sheet.querySelector('#mgBgClose').onclick = () => back.remove();
     back.onclick = (e) => { if (e.target === back) back.remove(); };
-    sheet.querySelector('#mgDay').onclick = () => { bgCfg.night = false; saveBgCfg(); openBgSheet(); applyThemeNow(); };
-    sheet.querySelector('#mgNight').onclick = () => { bgCfg.night = true; saveBgCfg(); openBgSheet(); applyThemeNow(); };
-    sheet.querySelectorAll('[data-sz]').forEach((b) => {
-      b.onclick = () => { bgCfg.size = b.dataset.sz; saveBgCfg(); openBgSheet(); applyThemeNow(); };
-    });
-    sheet.querySelectorAll('[data-sw]').forEach((b) => {
-      b.onclick = () => { const k = b.dataset.sw; bgCfg[k] = !bgCfg[k]; saveBgCfg(); b.classList.toggle('on', bgCfg[k]); };
-    });
+    sheet.querySelector('#mgDay').onclick = () => { bgCfg.night = false; saveBgCfg(); openBgSheet(); };
+    sheet.querySelector('#mgNight').onclick = () => { bgCfg.night = true; saveBgCfg(); openBgSheet(); };
+    sheet.querySelector('[data-sw]').onclick = (e) => { bgCfg.keySoundOn = !bgCfg.keySoundOn; saveBgCfg(); e.currentTarget.classList.toggle('on', bgCfg.keySoundOn); };
   }
 
   function attachBgButton(root) {
@@ -717,15 +680,62 @@
     });
   }
 
+  function ensureCatLobbyStyle() {
+    if (document.getElementById('ccLobbyStyle')) return;
+    const s = document.createElement('style');
+    s.id = 'ccLobbyStyle';
+    s.textContent = `
+      .cc-lobby{display:grid;grid-template-columns:minmax(310px,0.96fr) minmax(380px,1.24fr);border-radius:26px;overflow:hidden;border:1.5px solid #e7decb;background:#fffdf9;box-shadow:0 16px 36px rgba(45,34,56,.1)}
+      @media (max-width:860px){.cc-lobby{grid-template-columns:1fr}}
+      .cc-left{position:relative;padding:26px 20px 18px;background:linear-gradient(180deg,#d8e6f3 0%,#eef4f9 68%,#f6d4dc 68%,#f4c2ce 100%);display:flex;flex-direction:column;justify-content:space-between;min-height:470px}
+      .cc-left h2{margin:0;text-align:center;font-size:32px;color:#1f2937}
+      .cc-left p{margin:6px 0 0;text-align:center;color:#4b5563;font-weight:700;font-size:14px}
+      .cc-bubble-demo{align-self:flex-start;margin:18px 0 0 18px;background:#d8ece8;border:2px solid #3d7a74;border-radius:20px;padding:8px 20px;font-weight:900;font-size:20px;color:#1f2937;position:relative}
+      .cc-bubble-demo::after{content:"";position:absolute;right:-11px;top:11px;border:8px solid transparent;border-left-color:#3d7a74}
+      .cc-slots{display:flex;gap:5px;margin:8px 0 0 18px;align-items:center}
+      .cc-slot{width:24px;height:28px;border-radius:6px;background:#fff;border:1.5px solid #cbd5e1;display:grid;place-items:center;font-weight:900;font-size:13px}
+      .cc-slot.on{background:#f59e0b;border-color:#d97706;color:#fff}
+      .cc-keys{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:800;color:#475569;z-index:2}
+      .cc-key{background:#fff;border:1.5px solid #cbd5e1;border-radius:7px;padding:4px 9px;box-shadow:0 2px 0 #cbd5e1;color:#1f2937}
+      .cc-right{padding:24px 26px;display:flex;flex-direction:column;gap:16px;background:#fff}
+      .cc-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+      .cc-mode{position:relative;border:1.5px solid #e5e7eb;background:#fafafa;border-radius:18px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;font-weight:800;color:#374151}
+      .cc-mode.active{border-color:#f59e0b;background:#fef6e7}
+      .cc-mode.active::after{content:"✓";position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:999px;background:#d97706;color:#fff;font-size:12px;display:grid;place-items:center}
+      .cc-row{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:center}
+      @media (max-width:600px){.cc-row{grid-template-columns:1fr}}
+      .cc-lbl b{display:block;font-size:15px;color:#1f2937}.cc-lbl small{color:#6b7280;font-weight:700}
+      .cc-seg{display:inline-flex;background:#f3f4f6;padding:4px;border-radius:14px;gap:4px}
+      .cc-pill{border:none;background:transparent;border-radius:10px;padding:8px 16px;font-weight:800;color:#4b5563;cursor:pointer}
+      .cc-pill.active{background:#fef3c7;color:#92400e;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+      .cc-track{display:flex;align-items:center;gap:6px;max-width:360px}
+      .cc-node{width:34px;height:34px;border-radius:999px;border:2px solid #d97706;background:#fff;color:#92400e;font-weight:900;cursor:pointer;flex:0 0 auto}
+      .cc-node.active{width:42px;height:42px;background:#f59e0b;color:#fff}
+      .cc-line{flex:1;height:3px;background:#e5a93c}
+      .cc-stepper{display:inline-flex;align-items:center;gap:10px;background:#f9fafb;border:1.5px solid #e5e7eb;border-radius:12px;padding:4px 10px}
+      .cc-stepper button{border:none;background:transparent;font-size:18px;font-weight:900;color:#6b7280;cursor:pointer;padding:0 6px}
+      .cc-toggles{display:flex;justify-content:space-around;flex-wrap:wrap;gap:14px;padding-top:6px}
+      .cc-tog{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:800;font-size:13px;color:#374151}
+      .cc-paw{width:54px;height:28px;border-radius:999px;border:none;background:#e5e7eb;position:relative;cursor:pointer;transition:.2s}
+      .cc-paw.on{background:#f59e0b}
+      .cc-paw::after{content:"🐾";position:absolute;top:2px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:12px;transition:.2s}
+      .cc-paw.on::after{transform:translateX(24px)}
+      .cc-start{width:100%;height:56px;border:none;border-radius:16px;background:linear-gradient(180deg,#f6b84e,#ea9a26);color:#1f2937;font-size:19px;font-weight:900;cursor:pointer;box-shadow:0 5px 0 #c67c14;display:flex;align-items:center;justify-content:center;gap:12px}
+      .cc-kbd{background:rgba(255,255,255,.55);padding:4px 10px;border-radius:8px;font-size:13px}
+    `;
+    document.head.appendChild(s);
+  }
+
   function renderLobby(container) {
     stopLoop();
+    ensureCatLobbyStyle();
     const pool = flattenPool(cfg.includeMastered);
     const sample = pool[0] || { word: 'cloud', ipa: '/klaʊd/', meaning: 'đám mây' };
-    const chars = [...sample.word];
+    const hintChars = [...(cfg.mode === 'word_to_meaning' ? sample.meaning : sample.word)].slice(0, 6);
 
     const top = document.createElement('div');
     top.className = 'mg-top';
-    top.innerHTML = `<b>🐱 Mèo bắt chữ · Bộ từ sẵn sàng: ${pool.length} từ</b>`;
+    top.innerHTML = `<b>🐱 Mèo bắt chữ · Bộ từ: ${pool.length} từ</b>`;
     const back = document.createElement('button');
     back.type = 'button';
     back.className = 'mini';
@@ -737,89 +747,101 @@
     top.appendChild(back);
 
     const lobby = document.createElement('div');
-    lobby.className = 'mg-lobby';
+    lobby.className = 'cc-lobby';
+    lobby.innerHTML = `
+      <div class="cc-left">
+        <div>
+          <h2>Mèo bắt chữ</h2>
+          <p>${cfg.mode === 'word_to_meaning' ? 'Gõ nghĩa tiếng Việt. Bạn có thể gõ không dấu.' : 'Gõ từ tiếng Anh trước khi bong bóng rơi tới mèo.'}</p>
+          <div class="cc-bubble-demo">${escCat(cfg.mode === 'word_to_meaning' ? sample.word : sample.meaning)}</div>
+          <div class="sub" style="margin:6px 0 0 22px">${escCat(sample.ipa || '')}</div>
+          <div class="cc-slots">
+            ${hintChars.map((ch, i) => `<span class="cc-slot ${i === 0 ? 'on' : ''}">${i === 0 ? escCat(ch.toUpperCase()) : ''}</span>`).join('')}
+          </div>
+        </div>
+        <div style="display:flex;justify-content:center;font-size:66px;line-height:1;filter:drop-shadow(0 6px 0 rgba(0,0,0,.08))">🐱</div>
+        <div class="cc-keys">
+          <span>Gõ</span>
+          ${[...'đám mây'].filter((c) => c !== ' ').map((c) => `<span class="cc-key">${escCat(c)}</span>`).join('')}
+        </div>
+      </div>
 
-    const preview = document.createElement('div');
-    preview.className = 'mg-preview';
-    preview.innerHTML = `
-      <div>
-        <h2>Mèo bắt chữ</h2>
-        <p>Nhìn nghĩa, gõ từ tiếng Anh trước khi chữ rơi tới mèo.</p>
+      <div class="cc-right">
+        <div style="font-weight:900;font-size:16px;color:#1f2937">Kiểu chơi</div>
+        <div class="cc-modes">
+          ${[
+            ['meaning_to_word', '📖', 'Nghĩa → Từ'],
+            ['audio_to_word', '🎧', 'Nghe → Từ'],
+            ['word_to_meaning', '🔤', 'Từ → Nghĩa']
+          ].map(([id, ico, lbl]) => `
+            <button type="button" class="cc-mode ${cfg.mode === id ? 'active' : ''}" data-mode="${id}">
+              <span style="font-size:28px">${ico}</span><span>${lbl}</span>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="cc-row">
+          <div class="cc-lbl"><b>💡 Gợi ý</b><small>Hé 1 chữ</small></div>
+          <div class="cc-seg">
+            ${[['easy', 'Dễ'], ['medium', 'Vừa'], ['hard', 'Khó']].map(([v, l]) => `
+              <button type="button" class="cc-pill ${cfg.hint === v ? 'active' : ''}" data-hint="${v}">${l}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="cc-row">
+          <div class="cc-lbl"><b>⚡ Tốc độ rơi</b><small>${(8.5 - cfg.speed * 0.6).toFixed(1).replace('.', ',')} giây/từ</small></div>
+          <div class="cc-track">
+            ${[1, 2, 3, 4, 5].map((n, i) => `
+              <button type="button" class="cc-node ${cfg.speed === n ? 'active' : ''}" data-spd="${n}">${n}</button>
+              ${i < 4 ? '<span class="cc-line"></span>' : ''}
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="cc-row">
+          <div class="cc-lbl"><b>❤️ Số mạng</b></div>
+          <div class="cc-seg">
+            <button type="button" class="cc-pill ${cfg.lives === 3 ? 'active' : ''}" data-lives="3">3 mạng</button>
+            <button type="button" class="cc-pill ${cfg.lives >= 999 ? 'active' : ''}" data-lives="999">Vô hạn</button>
+          </div>
+        </div>
+
+        <div class="cc-row">
+          <div class="cc-lbl"><b>📚 Số từ</b><small>Bài có ${pool.length} từ</small></div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div class="cc-stepper">
+              <button type="button" id="ccMinus">−</button>
+              <b id="ccCountVal">${cfg.count >= 999 ? pool.length : cfg.count}</b>
+              <button type="button" id="ccPlus">+</button>
+            </div>
+            ${[10, 20, 30].map((n) => `<button type="button" class="cc-pill ${cfg.count === n ? 'active' : ''}" data-cnt="${n}">${n}</button>`).join('')}
+            <button type="button" class="cc-pill ${cfg.count >= 999 ? 'active' : ''}" data-cnt="999">Cả bài</button>
+          </div>
+        </div>
+
+        <div class="cc-toggles">
+          <div class="cc-tog"><span>☑ Gồm từ đã thuộc</span><button type="button" class="cc-paw ${cfg.includeMastered ? 'on' : ''}" id="ccMaster"></button></div>
+          <div class="cc-tog"><span>🎵 Nhạc nền</span><button type="button" class="cc-paw ${cfg.music ? 'on' : ''}" id="ccMusic"></button></div>
+          <div class="cc-tog"><span>🔊 Âm thanh</span><button type="button" class="cc-paw ${cfg.sound ? 'on' : ''}" id="ccSound"></button></div>
+        </div>
+
+        <button type="button" class="cc-start" id="ccPlay">▶ Chơi <span class="cc-kbd">Enter</span></button>
       </div>
-      <div class="mg-mock-card">
-        <div style="font-weight:800;font-size:18px">${sample.meaning}</div>
-        <div class="sub">${sample.ipa || ''}</div>
-        <div class="mg-slots">${chars.map((ch, i) => `<span class="mg-slot ${i === 0 ? 'hint' : ''}">${i === 0 ? ch.toUpperCase() : ''}</span>`).join('')}</div>
-      </div>
-      <div class="sub" style="text-align:center">Gõ đúng là bắt ngay · Không cần bấm Enter</div>
     `;
 
-    const cfgBox = document.createElement('div');
-    cfgBox.className = 'mg-cfg';
+    lobby.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { cfg.mode = b.dataset.mode; render(); }; });
+    lobby.querySelectorAll('[data-hint]').forEach((b) => { b.onclick = () => { cfg.hint = b.dataset.hint; render(); }; });
+    lobby.querySelectorAll('[data-spd]').forEach((b) => { b.onclick = () => { cfg.speed = Number(b.dataset.spd); render(); }; });
+    lobby.querySelectorAll('[data-lives]').forEach((b) => { b.onclick = () => { cfg.lives = Number(b.dataset.lives); render(); }; });
+    lobby.querySelectorAll('[data-cnt]').forEach((b) => { b.onclick = () => { cfg.count = Number(b.dataset.cnt); render(); }; });
+    lobby.querySelector('#ccMinus').onclick = () => { cfg.count = Math.max(5, (cfg.count >= 999 ? pool.length : cfg.count) - 5); render(); };
+    lobby.querySelector('#ccPlus').onclick = () => { cfg.count = Math.min(pool.length || 50, (cfg.count >= 999 ? pool.length : cfg.count) + 5); render(); };
+    lobby.querySelector('#ccMaster').onclick = () => { cfg.includeMastered = !cfg.includeMastered; render(); };
+    lobby.querySelector('#ccMusic').onclick = () => { cfg.music = !cfg.music; render(); };
+    lobby.querySelector('#ccSound').onclick = () => { cfg.sound = !cfg.sound; render(); };
+    lobby.querySelector('#ccPlay').onclick = startGame;
 
-    const modesWrap = document.createElement('div');
-    modesWrap.className = 'mg-modes';
-    [
-      ['meaning_to_word', '📖 Nghĩa → Từ'],
-      ['audio_to_word', '🎧 Nghe → Từ'],
-      ['word_to_meaning', '🔤 Từ → Nghĩa']
-    ].forEach(([id, lbl]) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'mg-mode-btn' + (cfg.mode === id ? ' active' : '');
-      b.textContent = lbl;
-      b.onclick = () => { cfg.mode = id; render(); };
-      modesWrap.appendChild(b);
-    });
-    cfgBox.appendChild(modesWrap);
-
-    const addPills = (label, items, getActive, onPick) => {
-      const row = document.createElement('div');
-      row.className = 'mg-row';
-      row.innerHTML = `<span class="mg-row-label">${label}</span>`;
-      const pills = document.createElement('div');
-      pills.className = 'mg-pills';
-      items.forEach(([val, txt]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'mg-pill' + (getActive(val) ? ' active' : '');
-        b.textContent = txt;
-        b.onclick = () => { onPick(val); render(); };
-        pills.appendChild(b);
-      });
-      row.appendChild(pills);
-      cfgBox.appendChild(row);
-    };
-
-    addPills('💡 Gợi ý', [['easy', 'Dễ'], ['medium', 'Vừa'], ['hard', 'Khó']], (v) => cfg.hint === v, (v) => { cfg.hint = v; });
-    addPills('⚡ Tốc độ', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], (v) => cfg.speed === v, (v) => { cfg.speed = v; });
-    addPills('❤️ Số mạng', [[3, '3 mạng'], [999, 'Vô hạn']], (v) => cfg.lives === v, (v) => { cfg.lives = v; });
-    addPills('📚 Số từ', [[10, '10'], [20, '20'], [30, '30']], (v) => cfg.count === v, (v) => { cfg.count = v; });
-
-    const toggleRow = document.createElement('div');
-    toggleRow.className = 'mg-row';
-    const bMaster = document.createElement('button');
-    bMaster.type = 'button';
-    bMaster.className = 'mg-pill' + (cfg.includeMastered ? ' active' : '');
-    bMaster.textContent = cfg.includeMastered ? '☑ Gồm từ đã thuộc' : '☐ Chỉ từ chưa thuộc';
-    bMaster.onclick = () => { cfg.includeMastered = !cfg.includeMastered; render(); };
-
-    const bSound = document.createElement('button');
-    bSound.type = 'button';
-    bSound.className = 'mg-pill' + (cfg.sound ? ' active' : '');
-    bSound.textContent = cfg.sound ? '🔊 Âm thanh: Bật' : '🔇 Âm thanh: Tắt';
-    bSound.onclick = () => { cfg.sound = !cfg.sound; render(); };
-    toggleRow.append(bMaster, bSound);
-    cfgBox.appendChild(toggleRow);
-
-    const playBtn = document.createElement('button');
-    playBtn.type = 'button';
-    playBtn.className = 'mg-play-btn';
-    playBtn.textContent = '▶ Chơi (Enter)';
-    playBtn.onclick = startGame;
-    cfgBox.appendChild(playBtn);
-
-    lobby.append(preview, cfgBox);
     container.replaceChildren(top, lobby);
   }
 
@@ -856,6 +878,7 @@
     const canvas = document.createElement('canvas');
     canvas.id = 'mgCanvas';
     canvas.className = 'mg-canvas';
+    canvas.style.height = '460px';
     stage.appendChild(canvas);
 
     if (state.gameOver) {
@@ -972,7 +995,8 @@
       hostEl = null;
     }
   };
-    function createSimpleStage(el, titleText, onBackToLobby) {
+
+  function createSimpleStage(el, titleText, onBackToLobby) {
     injectStyle();
     const shell = document.createElement('div');
     shell.className = 'mg-shell';
@@ -1012,7 +1036,7 @@
     return { shell, stats, body };
   }
 
-   // === THỦ THÀNH BÃI BIỂN (ẢNH NHÂN VẬT + PILL LỌT NHỎ DƯỚI + TỔNG KẾT TỪ BỊ LỌT) ===
+  // === THỦ THÀNH BÃI BIỂN (ẢNH NHÂN VẬT + PILL LỌT NHỎ DƯỚI + TỔNG KẾT TỪ BỊ LỌT) ===
   window.BeachDefenseGame = (() => {
     const bdCfg = {
       mode: 'meaning_to_word',
@@ -1031,11 +1055,11 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-  const TOWERS = [
-  { id: 'cat',   name: 'Mèo thuyền trưởng', skill: 'Bong bóng nước', src: '2image.webp', fallback: '🐱' },
-  { id: 'otter', name: 'Rái cá kỹ sư',      skill: 'Tia sao',        src: '3image.webp', fallback: '🦦' },
-  { id: 'frog',  name: 'Ếch pháp sư',       skill: 'Cầu nước',       src: '1image.webp', fallback: '🐸' }
-];
+    const TOWERS = [
+      { id: 'cat',   name: 'Mèo thuyền trưởng', skill: 'Bong bóng nước', src: '2image.webp', fallback: '🐱' },
+      { id: 'otter', name: 'Rái cá kỹ sư',      skill: 'Tia sao',        src: '3image.webp', fallback: '🦦' },
+      { id: 'frog',  name: 'Ếch pháp sư',       skill: 'Cầu nước',       src: '1image.webp', fallback: '🐸' }
+    ];
 
     const towerImgs = {};
     for (const t of TOWERS) {
@@ -1053,10 +1077,7 @@
     let missPillTimer = 0;
 
     function stopLoop() {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       lastTs = 0;
     }
 
@@ -1129,10 +1150,7 @@
         lives: bdCfg.lives,
         pool,
         used,
-        enemies: [
-          makeEnemy(pool, used, 0, 0),
-          makeEnemy(pool, used, 1, 1)
-        ],
+        enemies: [makeEnemy(pool, used, 0, 0), makeEnemy(pool, used, 1, 1)],
         beams: [],
         pops: [],
         missedList: [],
@@ -1526,7 +1544,7 @@
       card.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { bdCfg.mode = b.dataset.m; render(); }; });
 
       card.querySelector('#bdTowers').innerHTML = TOWERS.map((t) =>
-        `<button type="button" class="mg-pill ${bdCfg.tower === t[0] ? 'active' : ''}" data-t="${t.id}">${t.fallback} ${t.name} (${t.skill})</button>`
+        `<button type="button" class="mg-pill ${bdCfg.tower === t.id ? 'active' : ''}" data-t="${t.id}">${t.fallback} ${t.name} (${t.skill})</button>`
       ).join('');
       card.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { bdCfg.tower = b.dataset.t; render(); }; });
 
@@ -1720,7 +1738,7 @@
     };
   })();
 
-  // === 2. ĐUA BÓNG MA (SẢNH 8 ĐƯỜNG ĐUA + BÓNG MA NYAN + GÕ TRỰC TIẾP + KỶ LỤC) ===
+  // === 2. ĐUA BÓNG MA (SẢNH 8 ĐƯỜNG ĐUA + BÓNG MA + GÕ TRỰC TIẾP + KỶ LỤC) ===
   window.GhostRacingGame = (() => {
     const esc = (v) => String(v ?? '')
       .replace(/&/g, '&amp;')
@@ -1753,7 +1771,7 @@
       { id: 'nitro',  label: '100 WPM', color: '#090d16', glow: '#f59e0b', reqWpm: 100 }
     ];
 
-      const RIVALS = [
+    const RIVALS = [
       { id: 'me',    label: 'Kỷ lục của bạn', wpm: 0 },
       { id: 'bot20', label: 'Bóng ma 20',     wpm: 20 },
       { id: 'bot35', label: 'Bóng ma 35',     wpm: 35 },
@@ -1764,7 +1782,7 @@
       track: 'saigon',
       car: 'violet',
       count: 10,
-      rival: 'nyan20',
+      rival: 'bot20',
       showMeaning: true,
       sound: true,
       keySound: true,
@@ -1806,10 +1824,7 @@
     let keyHandler = null;
 
     function stopLoop() {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       lastTs = 0;
     }
 
@@ -2069,7 +2084,7 @@
       const carObj = CARS.find((c) => c.id === cfg.car) || CARS[0];
 
       drawCar(ctx, startX + (endX - startX) * pProg, h * 0.68, carObj, false, 'Bạn');
-      drawCar(ctx, startX + (endX - startX) * gProg, h * 0.84, carObj, true, state?.ghostLabel || 'Nyan');
+      drawCar(ctx, startX + (endX - startX) * gProg, h * 0.84, carObj, true, state?.ghostLabel || 'Bóng ma');
 
       ctx.restore();
     }
@@ -2211,7 +2226,7 @@
             }).join('')}
           </div>
         </div>
-        ${!hasMyRec ? `<div class="sub" style="margin-left:100px;color:#b45309;font-weight:700">Chưa có kỷ lục ${cfg.count} từ: đua với Nyan trước</div>` : ''}
+        ${!hasMyRec ? `<div class="sub" style="margin-left:100px;color:#b45309;font-weight:700">Chưa có kỷ lục ${cfg.count} từ: đua với bóng ma trước</div>` : ''}
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-top:4px">
           <div class="mg-pills">
