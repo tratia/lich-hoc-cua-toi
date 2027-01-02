@@ -1012,76 +1012,514 @@
     return { shell, stats, body };
   }
 
-  // === 1. THỦ THÀNH BÃI BIỂN ===
+   // === THỦ THÀNH BÃI BIỂN (SẢNH + 3 LÀN + GỢI Ý TAB) ===
   window.BeachDefenseGame = (() => {
-    let timer = 0, host = null, s = null;
-    const stop = () => { if (timer) { clearInterval(timer); timer = 0; } };
+    const bdCfg = {
+      mode: 'meaning_to_word',
+      tower: 'otter',
+      hint: 'medium',
+      count: 20,
+      includeMastered: false,
+      lives: 3,
+      speed: 3,
+      sound: true
+    };
 
-    function render() {
-      if (!host || !s) return;
-      const { stats, body } = createSimpleStage(host, '🏰 Thủ thành bãi biển', start);
-      stats.textContent = `❤️ Máu: ${s.hp}/3 · 💀 Hạ: ${s.kills} · ⭐ Điểm: ${s.score}`;
+    const TOWERS = [
+      ['cat',   'Mèo thuyền trưởng', 'Bong bóng nước', '🐱'],
+      ['otter', 'Rái cá kỹ sư',      'Tia sao',        '🦦'],
+      ['frog',  'Ếch pháp sư',       'Cầu nước',       '🐸']
+    ];
 
-      if (s.over) {
-        body.innerHTML = `<div class="mg-modal" style="margin:auto"><h2>${s.hp > 0 ? '🎉 Giữ vững thành!' : '💥 Thành bị phá!'}</h2><div>Điểm: <b>${s.score}</b> · Hạ: <b>${s.kills}</b></div><button type="button" class="primary" id="bdRetry">Chơi lại</button></div>`;
-        body.querySelector('#bdRetry').onclick = start;
-        return;
+    let host = null;
+    let state = null;
+    let rafId = 0;
+    let lastTs = 0;
+    let hintCharges = 2;
+    let errTimer = 0;
+
+    function stopLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTs = 0;
+    }
+
+    function getPool() {
+      const store = loadStore();
+      const now = Date.now();
+      const list = [];
+      for (const d of store.decks) {
+        for (const c of (d.cards || [])) {
+          const word = String(c.word || c.term || c.front || '').trim();
+          const meaning = String(c.meaning || c.def || c.back || '').trim();
+          if (!word || !meaning) continue;
+          const reps = Number(c.srs?.reps ?? c.reps ?? 0);
+          const interval = Number(c.srs?.interval ?? c.interval ?? 0);
+          const due = Number(c.srs?.due ?? c.due ?? 0);
+          const mastered = reps >= 4 && interval >= 14;
+          if (!bdCfg.includeMastered && mastered) continue;
+          list.push({
+            deckId: d.id,
+            card: c,
+            word,
+            ipa: String(c.ipa || c.phonetic || '').trim(),
+            meaning,
+            isDue: !due || due <= now
+          });
+        }
+      }
+      return list.length ? list : flattenPool(true);
+    }
+
+    function makeEnemy(pool, used, lane, idx) {
+      const item = pickWord(pool, used);
+      const answer = bdCfg.mode === 'word_to_meaning' ? item.meaning : item.word;
+      const chars = [...answer];
+      const revealed = new Set();
+      if (bdCfg.hint === 'easy') {
+        revealed.add(0);
+        if (chars.length > 3) revealed.add(chars.length - 1);
+      } else if (bdCfg.hint === 'medium') {
+        revealed.add(0);
+      }
+      return {
+        item,
+        answer,
+        chars,
+        revealed,
+        lane,
+        progress: -0.08 - idx * 0.14,
+        speed: (0.032 + bdCfg.speed * 0.011) * (0.88 + Math.random() * 0.24),
+        hitFlash: 0
+      };
+    }
+
+    function startGame() {
+      stopLoop();
+      const pool = getPool();
+      const targetCount = bdCfg.count >= 999 ? pool.length : Math.min(bdCfg.count, Math.max(pool.length, 6));
+      const used = new Set();
+      hintCharges = 2;
+      state = {
+        running: true,
+        paused: false,
+        gameOver: false,
+        score: 0,
+        combo: 0,
+        killed: 0,
+        targetCount,
+        lives: bdCfg.lives,
+        pool,
+        used,
+        enemies: [
+          makeEnemy(pool, used, 0, 0),
+          makeEnemy(pool, used, 1, 1)
+        ],
+        beams: [],
+        banner: ''
+      };
+      if (bdCfg.mode === 'audio_to_word') speak(state.enemies[0].item.word, bdCfg.sound);
+      render();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function revealHint() {
+      if (!state || !state.running || state.paused || hintCharges <= 0) return;
+      const target = state.enemies[0];
+      if (!target) return;
+      const idx = target.chars.findIndex((ch, i) => ch !== ' ' && !target.revealed.has(i));
+      if (idx === -1) return;
+      target.revealed.add(idx);
+      hintCharges -= 1;
+      syncHud();
+    }
+
+    function shootMatch(val) {
+      if (!state || !state.running || state.paused) return false;
+      const q = norm(val);
+      if (!q) return false;
+      const idx = state.enemies.findIndex((e) => norm(e.answer) === q);
+      if (idx === -1) return false;
+
+      const hit = state.enemies[idx];
+      markCardSrs(hit.item, true);
+      beep('hit', bdCfg.sound);
+
+      state.beams.push({ lane: hit.lane, fromX: 0.14, toX: Math.max(0.2, 1 - hit.progress), ttl: 0.25 });
+      state.killed += 1;
+      state.combo += 1;
+      state.score += 15 + Math.min(25, state.combo * 3);
+      state.banner = '';
+
+      if (state.killed >= state.targetCount) {
+        state.gameOver = true;
+        state.running = false;
+        stopLoop();
+        render();
+        return true;
       }
 
-      const pct = Math.max(0, Math.min(100, (s.dist / 100) * 100));
-      body.innerHTML = `
-        <div style="font-weight:800;font-size:18px;text-align:center">Nghĩa: ${s.cur.meaning} <span class="sub">${s.cur.ipa || ''}</span></div>
-        <div style="height:26px;border-radius:999px;background:rgba(74,53,96,.12);overflow:hidden;border:1.5px solid var(--line);position:relative">
-          <div style="width:${pct}%;height:100%;background:#e08a3c;transition:width .18s"></div>
-        </div>
-        <div class="sub" style="text-align:center">Quái tiến tới tường thành: ${Math.round(pct)}% · Gợi ý chữ đầu: <b>${s.cur.word[0].toUpperCase()}</b></div>
-        <div class="mg-input-bar" style="border:none;padding:0">
-          <input id="mgInput" type="text" autocomplete="off" placeholder="Gõ từ tiếng Anh để bắn…">
-        </div>
-      `;
-      const inp = body.querySelector('#mgInput');
-      inp.focus();
-      inp.addEventListener('keydown', (e) => {
-        if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
-        if (e.key === 'Enter') {
-          if (norm(inp.value) === norm(s.cur.word)) {
-            s.kills += 1;
-            s.score += 15;
-            s.dist = 0;
-            s.cur = pickWord(s.pool, s.used);
-            beep('hit', true);
-            render();
-          } else {
-            inp.value = '';
+      const nextLane = (hit.lane + 1 + Math.floor(Math.random() * 2)) % 3;
+      const nextEnemy = makeEnemy(state.pool, state.used, nextLane, 0);
+      nextEnemy.progress = -0.05;
+      state.enemies[idx] = nextEnemy;
+      if (bdCfg.mode === 'audio_to_word') speak(nextEnemy.item.word, bdCfg.sound);
+      syncHud();
+      return true;
+    }
+
+    function syncHud() {
+      const el = host?.querySelector('#bdHud');
+      if (!el || !state) return;
+      const hearts = bdCfg.lives >= 999 ? '∞' : '❤️'.repeat(Math.max(0, state.lives));
+      el.textContent = `${hearts} · 🔥 x${state.combo} · ⭐ ${state.score} · 💀 ${state.killed}/${state.targetCount}`;
+      const hintBtn = host?.querySelector('#bdHintBtn');
+      if (hintBtn) {
+        hintBtn.innerHTML = `💡 Gợi ý <span class="mg-slot hint" style="width:20px;height:20px;display:inline-grid;margin:0 2px">${hintCharges}</span> <kbd style="font-size:11px">Tab</kbd>`;
+        hintBtn.disabled = hintCharges <= 0;
+      }
+    }
+
+    function drawBeach(canvas) {
+      if (!canvas || !state) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || 820;
+      const h = canvas.clientHeight || 420;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const skyH = h * 0.26;
+      const sky = ctx.createLinearGradient(0, 0, 0, skyH);
+      sky.addColorStop(0, bgCfg.night ? '#1e243d' : '#7ec8e3');
+      sky.addColorStop(1, bgCfg.night ? '#374166' : '#dff4fc');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, skyH);
+
+      const sand = ctx.createLinearGradient(0, skyH, 0, h);
+      sand.addColorStop(0, bgCfg.night ? '#5a5248' : '#f3dfb6');
+      sand.addColorStop(1, bgCfg.night ? '#463f38' : '#e5c690');
+      ctx.fillStyle = sand;
+      ctx.fillRect(0, skyH, w, h - skyH);
+
+      const laneTop = skyH + 24;
+      const laneH = (h - skyH - 42) / 3;
+      for (let l = 0; l < 3; l++) {
+        const y = laneTop + l * laneH + laneH * 0.55;
+        ctx.fillStyle = 'rgba(110, 72, 42, 0.26)';
+        ctx.fillRect(96, y - 5, w - 120, 10);
+      }
+
+      // Tường thành bên trái
+      ctx.fillStyle = '#c8b6a6';
+      ctx.strokeStyle = '#4a3560';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(0, skyH - 20, 92, h - skyH + 20);
+      ctx.strokeRect(0, skyH - 20, 92, h - skyH + 20);
+
+      const towerObj = TOWERS.find((t) => t[0] === bdCfg.tower) || TOWERS[1];
+      ctx.font = '34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(towerObj[3], 46, skyH + 26);
+
+      // Tia đạn
+      for (const bm of state.beams) {
+        const y = laneTop + bm.lane * laneH + laneH * 0.55;
+        ctx.strokeStyle = bdCfg.tower === 'frog' ? '#38bdf8' : bdCfg.tower === 'cat' ? '#22d3ee' : '#f59e0b';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(92, y);
+        ctx.lineTo(Math.max(120, w * bm.toX), y);
+        ctx.stroke();
+      }
+
+      // Quái + bong bóng nghĩa + hàng ô chữ gợi ý (không lộ đáp án)
+      for (const e of state.enemies) {
+        const y = laneTop + e.lane * laneH + laneH * 0.55;
+        const startX = w - 68;
+        const endX = 112;
+        const x = startX - (startX - endX) * Math.max(0, Math.min(1, e.progress));
+
+        ctx.font = '34px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🦀', x, y + 10);
+
+        const label = bdCfg.mode === 'audio_to_word'
+          ? '🔊 Nghe từ tiếng Anh'
+          : bdCfg.mode === 'word_to_meaning'
+            ? e.item.word
+            : e.item.meaning;
+        const boxW = Math.min(250, Math.max(130, label.length * 8.5 + 26));
+        const bx = x - boxW / 2;
+        const by = y - 62;
+
+        ctx.fillStyle = '#fffdf7';
+        ctx.strokeStyle = '#4a3560';
+        ctx.lineWidth = 1.8;
+        roundRect(ctx, bx, by, boxW, e.item.ipa && bdCfg.mode !== 'audio_to_word' ? 40 : 28, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#2d2238';
+        ctx.font = '800 13px Nunito, sans-serif';
+        ctx.fillText(label.slice(0, 30), x, by + 18);
+        if (e.item.ipa && bdCfg.mode !== 'audio_to_word') {
+          ctx.fillStyle = '#7a6c85';
+          ctx.font = '700 10px Nunito, sans-serif';
+          ctx.fillText(e.item.ipa, x, by + 32);
+        }
+
+        const total = e.chars.length;
+        const slotW = Math.max(8, Math.min(16, Math.floor(boxW / Math.max(1, total)) - 2));
+        const gap = 2;
+        const totalW = total * slotW + (total - 1) * gap;
+        const sx = x - totalW / 2;
+        for (let i = 0; i < total; i++) {
+          if (e.chars[i] === ' ') continue;
+          const open = e.revealed.has(i);
+          const rx = sx + i * (slotW + gap);
+          const ry = by + (e.item.ipa && bdCfg.mode !== 'audio_to_word' ? 43 : 31);
+          ctx.fillStyle = open ? '#ffd166' : '#e2e8f0';
+          ctx.strokeStyle = '#4a3560';
+          ctx.lineWidth = 1.1;
+          roundRect(ctx, rx, ry, slotW, 15, 3);
+          ctx.fill();
+          ctx.stroke();
+          if (open) {
+            ctx.fillStyle = '#2d2238';
+            ctx.font = '800 10px Baloo 2, sans-serif';
+            ctx.fillText(e.chars[i].toUpperCase(), rx + slotW / 2, ry + 11);
           }
         }
-      });
+      }
+
+      if (state.banner) {
+        ctx.fillStyle = 'rgba(185, 28, 28, 0.9)';
+        roundRect(ctx, w / 2 - 140, 12, 280, 30, 999);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = '800 13px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(state.banner, w / 2, 31);
+      }
+
+      ctx.restore();
     }
 
-    function start() {
-      stop();
-      const pool = flattenPool(true);
-      s = { pool, used: new Set(), hp: 3, kills: 0, score: 0, dist: 0, over: false, cur: null };
-      s.cur = pickWord(pool, s.used);
-      render();
-      timer = setInterval(() => {
-        if (!s || s.over) return;
-        s.dist += 4.5;
-        if (s.dist >= 100) {
-          s.hp -= 1;
-          s.dist = 0;
-          beep('miss', true);
-          s.cur = pickWord(s.pool, s.used);
-          if (s.hp <= 0) { s.over = true; stop(); }
-          render();
-        } else {
-          const bar = host?.querySelector('[style*="width:"]');
-          if (bar) bar.style.width = `${s.dist}%`;
+    function loop(ts) {
+      if (!state || !state.running) return;
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.06, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      if (!state.paused && !state.gameOver) {
+        state.beams = state.beams.filter((b) => (b.ttl -= dt) > 0);
+        for (let i = 0; i < state.enemies.length; i++) {
+          const e = state.enemies[i];
+          e.progress += e.speed * dt;
+          if (e.progress >= 1) {
+            markCardSrs(e.item, false);
+            beep('miss', bdCfg.sound);
+            state.combo = 0;
+            state.banner = 'Quái chạm tường thành! Mất 1 mạng';
+            if (bdCfg.lives < 999) state.lives -= 1;
+            if (state.lives <= 0) {
+              state.gameOver = true;
+              state.running = false;
+              stopLoop();
+              render();
+              return;
+            }
+            const nextLane = (e.lane + 1) % 3;
+            state.enemies[i] = makeEnemy(state.pool, state.used, nextLane, 0);
+            syncHud();
+          }
         }
-      }, 350);
+      }
+
+      drawBeach(host?.querySelector('#bdCanvas'));
+      rafId = requestAnimationFrame(loop);
     }
 
-    return { mount(el) { host = el; start(); }, unmount() { stop(); s = null; host = null; } };
+    function renderLobby(shell) {
+      const pool = getPool();
+      const top = document.createElement('div');
+      top.className = 'mg-top';
+      top.innerHTML = `<b>🏰 Thủ thành bãi biển · Bộ từ: ${pool.length} từ</b>`;
+      const bgBtnWrap = document.createElement('div');
+      bgBtnWrap.className = 'mg-pills';
+      top.appendChild(bgBtnWrap);
+
+      const card = document.createElement('div');
+      card.className = 'mg-lobby';
+      card.style.gridTemplateColumns = '1fr';
+      card.innerHTML = `
+        <div style="display:flex;gap:12px;align-items:center">
+          <div style="font-size:40px">🦦</div>
+          <div>
+            <h2 style="margin:0">Thủ thành bãi biển</h2>
+            <div class="sub">Gõ đúng để bắn hạ quái trước khi chúng chạm tường thành.</div>
+          </div>
+        </div>
+        <div class="mg-modes" id="bdModes"></div>
+        <div class="mg-row"><span class="mg-row-label">Thủ thành</span><div class="mg-pills" id="bdTowers"></div></div>
+        <div class="mg-row"><span class="mg-row-label">Gợi ý</span><div class="mg-pills" id="bdHints"></div></div>
+        <div class="mg-row"><span class="mg-row-label">Số từ</span><div class="mg-pills" id="bdCounts"></div></div>
+        <div class="mg-row"><span class="mg-row-label">Đã thuộc</span><div class="mg-pills" id="bdMaster"></div></div>
+        <div class="mg-row"><span class="mg-row-label">Mạng</span><div class="mg-pills" id="bdLives"></div></div>
+        <div class="mg-row"><span class="mg-row-label">Tốc độ</span><div class="mg-pills" id="bdSpeeds"></div></div>
+        <button type="button" class="mg-play-btn" id="bdPlay">▶ Chơi</button>
+      `;
+
+      const modes = [
+        ['meaning_to_word', '📖 Nghĩa → Từ'],
+        ['audio_to_word', '🎧 Nghe → Từ'],
+        ['word_to_meaning', '🔤 Từ → Nghĩa']
+      ];
+      card.querySelector('#bdModes').innerHTML = modes.map(([id, lbl]) =>
+        `<button type="button" class="mg-mode-btn ${bdCfg.mode === id ? 'active' : ''}" data-m="${id}">${lbl}</button>`
+      ).join('');
+      card.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { bdCfg.mode = b.dataset.m; render(); }; });
+
+      card.querySelector('#bdTowers').innerHTML = TOWERS.map(([id, name, skill, ico]) =>
+        `<button type="button" class="mg-pill ${bdCfg.tower === id ? 'active' : ''}" data-t="${id}">${ico} ${name} (${skill})</button>`
+      ).join('');
+      card.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { bdCfg.tower = b.dataset.t; render(); }; });
+
+      const fillPills = (sel, items, cur, onPick) => {
+        const box = card.querySelector(sel);
+        box.innerHTML = items.map(([v, l]) =>
+          `<button type="button" class="mg-pill ${cur === v ? 'active' : ''}" data-v="${v}">${l}</button>`
+        ).join('');
+        box.querySelectorAll('[data-v]').forEach((b) => {
+          b.onclick = () => {
+            const raw = b.dataset.v;
+            onPick(/^-?\d+$/.test(raw) ? Number(raw) : raw);
+            render();
+          };
+        });
+      };
+
+      fillPills('#bdHints', [['easy', 'Dễ'], ['medium', 'Vừa'], ['hard', 'Khó']], bdCfg.hint, (v) => { bdCfg.hint = v; });
+      fillPills('#bdCounts', [[10, '10'], [20, '20'], [30, '30'], [999, 'Cả bài']], bdCfg.count, (v) => { bdCfg.count = v; });
+      fillPills('#bdMaster', [[0, 'Bỏ qua'], [1, 'Gồm cả']], bdCfg.includeMastered ? 1 : 0, (v) => { bdCfg.includeMastered = Boolean(v); });
+      fillPills('#bdLives', [[3, '3 mạng'], [999, 'Vô hạn']], bdCfg.lives, (v) => { bdCfg.lives = v; });
+      fillPills('#bdSpeeds', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], bdCfg.speed, (v) => { bdCfg.speed = v; });
+
+      card.querySelector('#bdPlay').onclick = startGame;
+      shell.replaceChildren(top, card);
+    }
+
+    function renderStage(shell) {
+      const stage = document.createElement('div');
+      stage.className = 'mg-stage';
+      stage.innerHTML = `
+        <div class="mg-hud">
+          <div id="bdHud" class="mg-hud-stats"></div>
+          <div class="mg-pills">
+            <button type="button" class="mini" id="bdPause">${state.paused ? '▶ Tiếp tục' : '❚❚'}</button>
+            <button type="button" class="mini" id="bdLobby">Cài đặt</button>
+          </div>
+        </div>
+        <canvas id="bdCanvas" class="mg-canvas" style="height:400px"></canvas>
+        <div class="mg-input-bar">
+          <input id="mgInput" type="text" autocomplete="off" placeholder="${bdCfg.mode === 'word_to_meaning' ? 'Gõ nghĩa tiếng Việt…' : 'Gõ đáp án…'}">
+          <button type="button" class="mini" id="bdHintBtn"></button>
+        </div>
+      `;
+
+      if (state.gameOver) {
+        const ov = document.createElement('div');
+        ov.className = 'mg-overlay';
+        const won = state.killed >= state.targetCount;
+        ov.innerHTML = `
+          <div class="mg-modal">
+            <h2>${won ? '🎉 Giữ vững bãi biển!' : '💥 Tường thành bị phá!'}</h2>
+            <div>Điểm: <b>${state.score}</b> · Hạ: <b>${state.killed}/${state.targetCount}</b></div>
+            <div class="mg-pills" style="justify-content:center;margin-top:6px">
+              <button type="button" class="primary" id="bdRetry">Chơi lại</button>
+              <button type="button" id="bdBackLobby">Đổi cài đặt</button>
+            </div>
+          </div>`;
+        stage.appendChild(ov);
+        ov.querySelector('#bdRetry').onclick = startGame;
+        ov.querySelector('#bdBackLobby').onclick = () => { stopLoop(); state = null; render(); };
+      }
+
+      shell.replaceChildren(stage);
+
+      stage.querySelector('#bdPause').onclick = () => { state.paused = !state.paused; render(); };
+      stage.querySelector('#bdLobby').onclick = () => { stopLoop(); state = null; render(); };
+      stage.querySelector('#bdHintBtn').onclick = () => { revealHint(); stage.querySelector('#mgInput')?.focus(); };
+
+      const inp = stage.querySelector('#mgInput');
+      inp.focus();
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          revealHint();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (!shootMatch(inp.value)) {
+            clearTimeout(errTimer);
+            inp.style.borderColor = 'var(--warn)';
+            errTimer = setTimeout(() => {
+              inp.value = '';
+              inp.style.borderColor = '';
+            }, 260);
+          } else {
+            inp.value = '';
+            inp.style.borderColor = '';
+          }
+          return;
+        }
+        if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
+      });
+
+      inp.addEventListener('input', () => {
+        if (shootMatch(inp.value)) {
+          inp.value = '';
+          inp.style.borderColor = '';
+        }
+      });
+
+      syncHud();
+      drawBeach(stage.querySelector('#bdCanvas'));
+    }
+
+    function render() {
+      if (!host) return;
+      injectStyle();
+      const shell = document.createElement('div');
+      shell.className = 'mg-shell';
+      if (state && (state.running || state.gameOver)) renderStage(shell);
+      else renderLobby(shell);
+      host.replaceChildren(shell);
+      attachBgButton(shell);
+      applyThemeNow();
+    }
+
+    return {
+      mount(el) {
+        host = el;
+        state = null;
+        render();
+      },
+      unmount() {
+        stopLoop();
+        clearTimeout(errTimer);
+        state = null;
+        host = null;
+      }
+    };
   })();
 
   // === 2. ĐUA BÓNG MA ===
