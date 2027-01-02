@@ -2,7 +2,102 @@
   'use strict';
 
   const VOCAB_KEY = 'lichhoc-vocab-v1';
+  const BG_KEY = 'lichhoc-mg-bg-v1';
   const $ = (id) => document.getElementById(id);
+
+  const THEMES = [
+    ['paper',  'Giấy',      'Nền trơn như mọi trang', '#fcfaf5', '#f3ede0', 'none'],
+    ['cat',    'Góc mèo',   'Mèo ngồi canh bạn học',   '#fae8d8', '#f3d4be', 'cat'],
+    ['clouds', 'Mây trôi',   'Mây trắng trôi chậm',     '#dce8f5', '#f4f7fb', 'clouds'],
+    ['sunset', 'Hoàng hôn', 'Tím hồng, mây lửng lơ',   '#d9c6e8', '#f8d8c8', 'clouds'],
+    ['dawn',   'Bình minh', 'Đào hồng, nắng sớm',      '#fde3d4', '#fff5eb', 'clouds'],
+    ['starry', 'Đêm sao',   'Sao lấp lánh nhẹ',        '#4f5578', '#8d8ab0', 'stars'],
+    ['rain',   'Mưa rơi',   'Mưa xiên rơi nhẹ',        '#cfd8e0', '#eef2f5', 'rain'],
+    ['snow',   'Tuyết rơi', 'Bông tuyết rơi chậm',     '#d8e2ec', '#f5f8fb', 'snow'],
+    ['aurora', 'Cực quang', 'Dải sáng xanh tím lượn',  '#c7ece3', '#dcd0f5', 'aurora']
+  ];
+
+  const KEY_SOUNDS = [
+    ['water',  'Giọt nước',  520,  'sine'],
+    ['click',  'Phím click', 1200, 'square'],
+    ['thock',  'Phím trầm',  180,  'triangle'],
+    ['soft',   'Phím êm',    320,  'sine'],
+    ['type',   'Máy chữ',    740,  'triangle'],
+    ['bubble', 'Bong bóng',  440,  'sine'],
+    ['wood',   'Gõ gỗ',      260,  'triangle'],
+    ['music',  'Hộp nhạc',   880,  'sine']
+  ];
+
+  const bgCfg = Object.assign(
+    {
+      night: false,
+      bg: 'cat',
+      size: 'md',
+      motion: true,
+      sfx: true,
+      keySoundOn: true,
+      keySound: 'type'
+    },
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem(BG_KEY) || 'null') || {};
+      } catch {
+        return {};
+      }
+    })()
+  );
+
+  function saveBgCfg() {
+    try {
+      localStorage.setItem(BG_KEY, JSON.stringify(bgCfg));
+    } catch {}
+  }
+
+  let audioCtx = null;
+  function getAudioCtx() {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    if (!audioCtx) audioCtx = new C();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function playKeySound() {
+    if (!bgCfg.keySoundOn) return;
+    const found = KEY_SOUNDS.find((x) => x[0] === bgCfg.keySound) || KEY_SOUNDS[4];
+    try {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = found[3];
+      o.frequency.setValueAtTime(found[2] * (0.95 + Math.random() * 0.1), ctx.currentTime);
+      g.gain.setValueAtTime(0.045, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.06);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start();
+      o.stop(ctx.currentTime + 0.07);
+    } catch {}
+  }
+
+  function beep(type, enabled) {
+    if (!enabled || !bgCfg.sfx) return;
+    try {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type === 'hit' ? 'triangle' : 'sawtooth';
+      o.frequency.value = type === 'hit' ? 660 : 210;
+      g.gain.setValueAtTime(0.08, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start();
+      o.stop(ctx.currentTime + 0.2);
+    } catch {}
+  }
 
   const CSS = `
     .mg-shell{display:flex;flex-direction:column;gap:14px}
@@ -36,6 +131,19 @@
     .mg-input-bar input{flex:1;font-size:16px;padding:10px 14px}
     .mg-overlay{position:absolute;inset:54px 0 64px;display:grid;place-items:center;background:rgba(36,28,49,.45);backdrop-filter:blur(2px)}
     .mg-modal{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:20px;max-width:360px;width:calc(100% - 28px);text-align:center;display:flex;flex-direction:column;gap:10px}
+    .mg-bg-backdrop{position:fixed;inset:0;z-index:10000;background:rgba(36,28,49,.45);display:grid;place-items:center;padding:14px}
+    .mg-bg-sheet{width:min(520px,100%);max-height:88vh;overflow:auto;background:#fcfaf5;color:#3c2e47;border:2px solid #e6ddd0;border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 18px 44px rgba(0,0,0,.22)}
+    .mg-bg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .mg-bg-card{background:#fff;border:1.5px solid #e6ddd0;border-radius:14px;padding:7px;text-align:left;display:flex;flex-direction:column;gap:4px;box-shadow:none}
+    .mg-bg-card.active{border-color:#e08a3c;box-shadow:0 0 0 2px rgba(224,138,60,.25)}
+    .mg-bg-card b{font-size:13px}.mg-bg-card small{font-size:11px;color:#7a6c85;line-height:1.2}
+    .mg-switch{width:46px;height:26px;border-radius:999px;border:none;background:#cbd5e1;position:relative;padding:0;box-shadow:none}
+    .mg-switch.on{background:#386641}
+    .mg-switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s}
+    .mg-switch.on::after{transform:translateX(20px)}
+    .mg-ks-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+    @media (max-width:520px){.mg-bg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mg-ks-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    .mg-size-sm #mgInput{font-size:14px}.mg-size-lg #mgInput{font-size:20px;padding:12px 16px}
   `;
 
   function injectStyle() {
@@ -110,30 +218,11 @@
     } catch {}
   }
 
-  function beep(type, enabled) {
-    if (!enabled) return;
-    try {
-      const C = window.AudioContext || window.webkitAudioContext;
-      if (!C) return;
-      const ctx = new C();
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = type === 'hit' ? 'triangle' : 'sawtooth';
-      o.frequency.value = type === 'hit' ? 660 : 210;
-      g.gain.setValueAtTime(0.08, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
-      o.connect(g);
-      g.connect(ctx.destination);
-      o.start();
-      o.stop(ctx.currentTime + 0.2);
-    } catch {}
-  }
-
   const cfg = {
-    mode: 'meaning_to_word', // meaning_to_word | audio_to_word | word_to_meaning
-    hint: 'medium',          // easy | medium | hard
-    speed: 3,                // 1..5
-    lives: 3,                // 3 | 999
+    mode: 'meaning_to_word',
+    hint: 'medium',
+    speed: 3,
+    lives: 3,
     count: 20,
     includeMastered: false,
     sound: true
@@ -143,6 +232,7 @@
   let rafId = 0;
   let lastTs = 0;
   let hostEl = null;
+  let activeBgObs = null;
 
   function stopLoop() {
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
@@ -204,7 +294,7 @@
   function startGame() {
     const pool = flattenPool(cfg.includeMastered);
     const limit = Math.min(cfg.count, Math.max(pool.length, 6));
-    const canvas = document.getElementById('mgCanvas');
+    const canvas = $('mgCanvas');
     const w = canvas ? canvas.clientWidth || 760 : 760;
     const used = new Set();
     state = {
@@ -221,16 +311,24 @@
       used,
       bubbles: [makeBubble(pool, used, w, 0), makeBubble(pool, used, w, 1)],
       flash: 0,
-          catMood: 'normal',
+      catMood: 'normal',
       catTimer: 0,
       missedItem: null,
-      missedTimer: 0,
-
-      activeText: ''
+      missedTimer: 0
     };
     if (cfg.mode === 'audio_to_word') speak(state.bubbles[0].item.word, cfg.sound);
     render();
     startLoop();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
   }
 
   function drawScene(canvas) {
@@ -246,7 +344,6 @@
     ctx.save();
     ctx.scale(dpr, dpr);
 
-        // Nền trời theo THEMES + chế độ Ban ngày / Ban đêm
     const theme = THEMES.find((x) => x[0] === bgCfg.bg) || THEMES[0];
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, bgCfg.night ? '#201d34' : theme[3]);
@@ -276,14 +373,11 @@
       }
     }
 
-
-    // Mặt trời mềm
     ctx.fillStyle = '#fff3b0';
     ctx.beginPath();
     ctx.arc(w - 90, 74, 34, 0, Math.PI * 2);
     ctx.fill();
 
-    // Dãy nhà phía dưới
     const roofY = h - 98;
     const houseW = 92;
     for (let x = 0; x < w + houseW; x += houseW) {
@@ -301,7 +395,6 @@
       ctx.strokeRect(x, roofY + 28, houseW - 8, 74);
     }
 
-    // Vạch bắt chữ
     const catchLine = h - 102;
     ctx.strokeStyle = 'rgba(74,53,96,.35)';
     ctx.setLineDash([6, 6]);
@@ -311,7 +404,6 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Các khối rơi
     for (const b of state.bubbles) {
       const boxW = Math.min(240, Math.max(130, b.chars.length * 24 + 28));
       const boxH = 74;
@@ -341,7 +433,6 @@
         ctx.fillText(b.item.ipa, b.x, by + 40);
       }
 
-         // Ô chữ cái gợi ý (hiện đủ cả cụm từ, tự thu gọn nếu dài)
       const totalChars = b.chars.length;
       const maxBarW = boxW - 20;
       const gap = totalChars > 16 ? 1.5 : 3;
@@ -351,29 +442,24 @@
 
       for (let i = 0; i < totalChars; i++) {
         const ch = b.chars[i];
-        const isSpace = ch === ' ';
+        if (ch === ' ') continue;
         const isHint = b.revealed.has(i);
         const rx = startX + i * (slotW + gap);
         const ry = by + 47;
-
-        if (isSpace) continue;
         ctx.fillStyle = isHint ? '#ffd166' : '#ffffff';
         ctx.strokeStyle = '#4a3560';
         ctx.lineWidth = 1.3;
         roundRect(ctx, rx, ry, slotW, 18, 3);
         ctx.fill();
         ctx.stroke();
-
         if (isHint) {
           ctx.fillStyle = '#4a3560';
           ctx.font = `800 ${Math.min(12, Math.max(9, slotW - 2))}px Baloo 2, sans-serif`;
           ctx.fillText(ch.toUpperCase(), rx + slotW / 2, ry + 12.5);
         }
       }
-
     }
 
-    // Mèo bắt chữ ở đáy
     const catX = w / 2;
     const catY = h - 42;
     ctx.fillStyle = '#7d828c';
@@ -384,7 +470,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Tai mèo
     for (const dir of [-1, 1]) {
       ctx.beginPath();
       ctx.moveTo(catX + dir * 24, catY - 18);
@@ -395,38 +480,31 @@
       ctx.stroke();
     }
 
-    // Băng đô ninja
     ctx.fillStyle = '#e63946';
     ctx.fillRect(catX - 34, catY - 14, 68, 8);
 
-    // Mắt mèo
     ctx.fillStyle = '#fff';
     ctx.font = '800 14px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(state.catMood === 'sad' ? '╥ ╥' : state.catMood === 'happy' ? '^ ◡ ^' : '• ◡ •', catX, catY + 5);
-    // Bong bóng hiện lại từ vừa bỏ lỡ để nhớ
+
     if (state.missedItem && state.missedTimer > 0) {
       const m = state.missedItem;
       const bw = Math.min(280, Math.max(150, m.word.length * 11 + 56));
       const bh = m.ipa ? 62 : 48;
       const bx = catX - bw / 2;
       const by = catY - 46 - bh;
-      const alpha = Math.min(1, state.missedTimer / 0.6);
-
       ctx.save();
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha = Math.min(1, state.missedTimer / 0.6);
       ctx.fillStyle = '#fff9db';
       ctx.strokeStyle = '#4a3560';
       ctx.lineWidth = 2;
       roundRect(ctx, bx, by, bw, bh, 14);
       ctx.fill();
       ctx.stroke();
-
       ctx.fillStyle = '#4a3560';
       ctx.font = '800 16px Baloo 2, sans-serif';
-      ctx.textAlign = 'center';
       ctx.fillText(m.word, catX, by + 21);
-
       if (m.ipa) {
         ctx.fillStyle = '#8a769c';
         ctx.font = '700 11px Nunito, sans-serif';
@@ -446,18 +524,7 @@
       ctx.fillStyle = `rgba(140, 224, 184, ${state.flash * 0.35})`;
       ctx.fillRect(0, 0, w, h);
     }
-
     ctx.restore();
-  }
-
-  function roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
   }
 
   function step(ts) {
@@ -466,21 +533,14 @@
     const dt = Math.min(0.06, (ts - lastTs) / 1000);
     lastTs = ts;
 
-    const canvas = document.getElementById('mgCanvas');
+    const canvas = $('mgCanvas');
     const w = canvas ? canvas.clientWidth || 760 : 760;
     const h = canvas ? canvas.clientHeight || 420 : 420;
 
     if (!state.paused && !state.gameOver) {
       if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 2.4);
-      if (state.catTimer > 0) {
-        state.catTimer -= dt;
-        if (state.catTimer <= 0) state.catMood = 'normal';
-      }
-            if (state.missedTimer > 0) {
-        state.missedTimer -= dt;
-        if (state.missedTimer <= 0) state.missedItem = null;
-      }
-
+      if (state.catTimer > 0 && --state.catTimer <= 0) state.catMood = 'normal';
+      if (state.missedTimer > 0 && (state.missedTimer -= dt) <= 0) state.missedItem = null;
 
       for (let i = 0; i < state.bubbles.length; i++) {
         const b = state.bubbles[i];
@@ -516,7 +576,7 @@
   }
 
   function syncHud() {
-    const hud = document.getElementById('mgHudStats');
+    const hud = $('mgHudStats');
     if (!hud || !state) return;
     const hearts = cfg.lives >= 999 ? '∞' : '❤️'.repeat(Math.max(0, state.lives));
     hud.textContent = `⭐ Điểm ${state.score} · 👑 Cấp ${state.level} · 🔥 Chuỗi ${state.streak} · ✓ Bắt được ${state.caught}/${state.totalTarget} · ${hearts}`;
@@ -542,7 +602,7 @@
     state.catMood = 'happy';
     state.catTimer = 1;
 
-    const inp = document.getElementById('mgInput');
+    const inp = $('mgInput');
     if (inp) inp.value = '';
 
     if (state.caught >= state.totalTarget) {
@@ -553,11 +613,108 @@
       return;
     }
 
-    const canvas = document.getElementById('mgCanvas');
+    const canvas = $('mgCanvas');
     const w = canvas ? canvas.clientWidth || 760 : 760;
     state.bubbles[idx] = makeBubble(state.pool, state.used, w, idx);
     if (cfg.mode === 'audio_to_word') speak(state.bubbles[idx].item.word, cfg.sound);
     syncHud();
+  }
+
+  function svgPreview(id, night) {
+    const t = THEMES.find((x) => x[0] === id) || THEMES[0];
+    const c1 = night ? '#242138' : t[3];
+    const c2 = night ? '#3c345c' : t[4];
+    let extra = '';
+    if (t[5] === 'cat') extra = '<circle cx="30" cy="48" r="12" fill="#6f737d"/><circle cx="23" cy="38" r="4" fill="#6f737d"/><circle cx="37" cy="38" r="4" fill="#6f737d"/><circle cx="88" cy="20" r="3" fill="#ffd166"/><circle cx="106" cy="29" r="2.5" fill="#ffd166"/>';
+    if (t[5] === 'rain') extra = '<path d="M18 10L12 24M44 14L38 28M70 8L64 22M96 16L90 30M28 36L22 50M58 34L52 48M86 38L80 52" stroke="#7c98b3" stroke-width="2" stroke-linecap="round"/>';
+    if (t[5] === 'snow') extra = '<circle cx="24" cy="18" r="2.5" fill="#fff"/><circle cx="62" cy="14" r="2" fill="#fff"/><circle cx="98" cy="26" r="3" fill="#fff"/><circle cx="46" cy="42" r="2.2" fill="#fff"/><circle cx="84" cy="46" r="2" fill="#fff"/>';
+    if (t[5] === 'stars') extra = '<circle cx="26" cy="18" r="1.8" fill="#fff6b3"/><circle cx="72" cy="14" r="1.4" fill="#fff"/><circle cx="104" cy="34" r="2" fill="#fff6b3"/><circle cx="52" cy="42" r="1.5" fill="#fff"/>';
+    if (t[5] === 'clouds') extra = '<rect x="18" y="20" width="34" height="8" rx="4" fill="#fff" opacity=".8"/><rect x="74" y="32" width="38" height="8" rx="4" fill="#fff" opacity=".7"/>';
+    return `<svg viewBox="0 0 130 62" width="100%" height="62" style="display:block;border-radius:10px;border:1px dashed rgba(74,53,96,.25)"><defs><linearGradient id="g_${id}_${night ? 1 : 0}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="130" height="62" fill="url(#g_${id}_${night ? 1 : 0})"/>${extra}</svg>`;
+  }
+
+  function applyThemeNow() {
+    const shell = document.querySelector('.mg-shell');
+    if (shell) {
+      shell.classList.remove('mg-size-sm', 'mg-size-md', 'mg-size-lg');
+      shell.classList.add('mg-size-' + bgCfg.size);
+    }
+  }
+
+  function openBgSheet() {
+    document.querySelector('.mg-bg-backdrop')?.remove();
+    const back = document.createElement('div');
+    back.className = 'mg-bg-backdrop';
+    const sheet = document.createElement('div');
+    sheet.className = 'mg-bg-sheet';
+    sheet.innerHTML = `
+      <div class="bar"><h2 class="grow">Nền màn luyện</h2><button type="button" class="mini" id="mgBgClose">✕</button></div>
+      <div class="sub">Áp cho mọi màn luyện, đổi lúc nào cũng được.</div>
+      <div class="mg-pills">
+        <button type="button" class="mg-pill ${!bgCfg.night ? 'active' : ''}" id="mgDay">☀️ Ban ngày</button>
+        <button type="button" class="mg-pill ${bgCfg.night ? 'active' : ''}" id="mgNight">🌙 Ban đêm</button>
+      </div>
+      <div class="mg-bg-grid" id="mgBgGrid"></div>
+      <div class="mg-row"><b>Cỡ nội dung</b><div class="mg-pills">${[['sm','Nhỏ'],['md','Vừa'],['lg','Lớn']].map(([k,l])=>`<button type="button" class="mg-pill ${bgCfg.size===k?'active':''}" data-sz="${k}">${l}</button>`).join('')}</div></div>
+      <div class="mg-row"><div><b>Chuyển động</b><div class="sub">Mây trôi, mưa rơi, sao lấp lánh, cực quang.</div></div><button type="button" class="mg-switch ${bgCfg.motion?'on':''}" data-sw="motion"></button></div>
+      <div class="mg-row"><div><b>Âm thanh khi bấm</b><div class="sub">Chuông khi bắt trúng, cảnh báo khi trượt.</div></div><button type="button" class="mg-switch ${bgCfg.sfx?'on':''}" data-sw="sfx"></button></div>
+      <div class="mg-row"><div><b>Tiếng gõ phím</b><div class="sub">Kêu mỗi lần gõ một chữ. Bấm kiểu để nghe thử.</div></div><button type="button" class="mg-switch ${bgCfg.keySoundOn?'on':''}" data-sw="keySoundOn"></button></div>
+      <div class="mg-ks-grid" id="mgKsGrid"></div>
+    `;
+    back.appendChild(sheet);
+    document.body.appendChild(back);
+
+    const drawCards = () => {
+      const grid = sheet.querySelector('#mgBgGrid');
+      grid.innerHTML = THEMES.map(([id, name, desc]) => `
+        <button type="button" class="mg-bg-card ${bgCfg.bg===id?'active':''}" data-bg="${id}">
+          ${svgPreview(id, bgCfg.night)}<b>${name}</b><small>${desc}</small>
+        </button>`).join('');
+      grid.querySelectorAll('[data-bg]').forEach((el) => {
+        el.onclick = () => { bgCfg.bg = el.dataset.bg; saveBgCfg(); drawCards(); applyThemeNow(); };
+      });
+      const ks = sheet.querySelector('#mgKsGrid');
+      ks.innerHTML = KEY_SOUNDS.map(([id, name]) => `
+        <button type="button" class="mg-pill ${bgCfg.keySound===id?'active':''}" data-ks="${id}">${name}</button>`).join('');
+      ks.querySelectorAll('[data-ks]').forEach((el) => {
+        el.onclick = () => { bgCfg.keySound = el.dataset.ks; bgCfg.keySoundOn = true; saveBgCfg(); playKeySound(); drawCards(); };
+      });
+    };
+    drawCards();
+
+    sheet.querySelector('#mgBgClose').onclick = () => back.remove();
+    back.onclick = (e) => { if (e.target === back) back.remove(); };
+    sheet.querySelector('#mgDay').onclick = () => { bgCfg.night = false; saveBgCfg(); openBgSheet(); applyThemeNow(); };
+    sheet.querySelector('#mgNight').onclick = () => { bgCfg.night = true; saveBgCfg(); openBgSheet(); applyThemeNow(); };
+    sheet.querySelectorAll('[data-sz]').forEach((b) => {
+      b.onclick = () => { bgCfg.size = b.dataset.sz; saveBgCfg(); openBgSheet(); applyThemeNow(); };
+    });
+    sheet.querySelectorAll('[data-sw]').forEach((b) => {
+      b.onclick = () => { const k = b.dataset.sw; bgCfg[k] = !bgCfg[k]; saveBgCfg(); b.classList.toggle('on', bgCfg[k]); };
+    });
+  }
+
+  function attachBgButton(root) {
+    if (!root || root.querySelector('#mgBgOpen')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'mgBgOpen';
+    b.className = 'mini';
+    b.textContent = '🎨 Nền luyện';
+    b.onclick = openBgSheet;
+    const hudPills = root.querySelector('.mg-hud .mg-pills');
+    const topBar = root.querySelector('.mg-top');
+    if (hudPills) hudPills.prepend(b);
+    else if (topBar) topBar.append(b);
+  }
+
+  function bindKeySoundOnce() {
+    const inp = $('mgInput');
+    if (!inp || inp.dataset.ksBound) return;
+    inp.dataset.ksBound = '1';
+    inp.addEventListener('keydown', (e) => {
+      if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
+    });
   }
 
   function renderLobby(container) {
@@ -726,7 +883,8 @@
     inp.type = 'text';
     inp.autocomplete = 'off';
     inp.placeholder = cfg.mode === 'word_to_meaning' ? 'Gõ nghĩa tiếng Việt…' : 'Gõ từ tiếng Anh…';
-        let clearErrTimer = 0;
+
+    let clearErrTimer = 0;
     inp.oninput = () => {
       clearTimeout(clearErrTimer);
       const val = inp.value;
@@ -744,6 +902,7 @@
         inp.style.borderColor = '';
       }
     };
+
     inp.onkeydown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -781,221 +940,36 @@
     if (state && (state.running || state.gameOver)) renderStage(shell);
     else renderLobby(shell);
     hostEl.replaceChildren(shell);
+    attachBgButton(hostEl);
+    applyThemeNow();
+    bindKeySoundOnce();
   }
 
   window.CatCatcherGame = {
     mount(el) {
       hostEl = el;
       render();
+      if (activeBgObs) activeBgObs.disconnect();
+      activeBgObs = new MutationObserver(() => {
+        attachBgButton(el);
+        applyThemeNow();
+        bindKeySoundOnce();
+      });
+      activeBgObs.observe(el, { childList: true, subtree: true });
+      el._mgBgObs = activeBgObs;
     },
     unmount() {
+      if (activeBgObs) {
+        activeBgObs.disconnect();
+        activeBgObs = null;
+      }
+      if (hostEl?._mgBgObs) {
+        hostEl._mgBgObs.disconnect();
+        hostEl._mgBgObs = null;
+      }
       stopLoop();
       state = null;
       hostEl = null;
     }
   };
-// === NỀN MÀN LUYỆN + ÂM THANH GÕ PHÍM (V2) ===
-const BG_KEY = 'lichhoc-mg-bg-v1';
-const THEMES = [
-  ['paper',   'Giấy',      'Nền trơn như mọi trang', '#fcfaf5', '#f3ede0', 'none'],
-  ['cat',     'Góc mèo',   'Mèo ngồi canh bạn học',   '#fae8d8', '#f3d4be', 'cat'],
-  ['clouds',  'Mây trôi',   'Mây trắng trôi chậm',     '#dce8f5', '#f4f7fb', 'clouds'],
-  ['sunset',  'Hoàng hôn', 'Tím hồng, mây lửng lơ',   '#d9c6e8', '#f8d8c8', 'clouds'],
-  ['dawn',    'Bình minh', 'Đào hồng, nắng sớm',      '#fde3d4', '#fff5eb', 'clouds'],
-  ['starry',  'Đêm sao',   'Sao lấp lánh nhẹ',        '#4f5578', '#8d8ab0', 'stars'],
-  ['rain',    'Mưa rơi',   'Mưa xiên rơi nhẹ',        '#cfd8e0', '#eef2f5', 'rain'],
-  ['snow',    'Tuyết rơi', 'Bông tuyết rơi chậm',     '#d8e2ec', '#f5f8fb', 'snow'],
-  ['aurora',  'Cực quang', 'Dải sáng xanh tím lượn',  '#c7ece3', '#dcd0f5', 'aurora']
-];
-const KEY_SOUNDS = [
-  ['water',  'Giọt nước', 520, 'sine'],
-  ['click',  'Phím click', 1200, 'square'],
-  ['thock',  'Phím trầm', 180, 'triangle'],
-  ['soft',   'Phím êm',   320, 'sine'],
-  ['type',   'Máy chữ',   740, 'triangle'],
-  ['bubble', 'Bong bóng', 440, 'sine'],
-  ['wood',   'Gõ gỗ',     260, 'triangle'],
-  ['music',  'Hộp nhạc',  880, 'sine']
-];
-
-const bgCfg = Object.assign({
-  night: false,
-  bg: 'cat',
-  size: 'md',
-  motion: true,
-  sfx: true,
-  keySoundOn: true,
-  keySound: 'type'
-}, (() => { try { return JSON.parse(localStorage.getItem(BG_KEY) || 'null') || {}; } catch { return {}; } })());
-
-function saveBgCfg() {
-  try { localStorage.setItem(BG_KEY, JSON.stringify(bgCfg)); } catch {}
-}
-
-function playKeySound() {
-  if (!bgCfg.keySoundOn) return;
-  const found = KEY_SOUNDS.find((x) => x[0] === bgCfg.keySound) || KEY_SOUNDS[4];
-  try {
-    const C = window.AudioContext || window.webkitAudioContext;
-    if (!C) return;
-    const ctx = new C();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = found[3];
-    o.frequency.setValueAtTime(found[2] * (0.95 + Math.random() * 0.1), ctx.currentTime);
-    g.gain.setValueAtTime(0.045, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.06);
-    o.connect(g);
-    g.connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.07);
-  } catch {}
-}
-
-function svgPreview(id, night) {
-  const t = THEMES.find((x) => x[0] === id) || THEMES[0];
-  const c1 = night ? '#242138' : t[3];
-  const c2 = night ? '#3c345c' : t[4];
-  let extra = '';
-  if (t[5] === 'cat') extra = '<circle cx="30" cy="48" r="12" fill="#6f737d"/><circle cx="23" cy="38" r="4" fill="#6f737d"/><circle cx="37" cy="38" r="4" fill="#6f737d"/><circle cx="88" cy="20" r="3" fill="#ffd166"/><circle cx="106" cy="29" r="2.5" fill="#ffd166"/>';
-  if (t[5] === 'rain') extra = '<path d="M18 10L12 24M44 14L38 28M70 8L64 22M96 16L90 30M28 36L22 50M58 34L52 48M86 38L80 52" stroke="#7c98b3" stroke-width="2" stroke-linecap="round"/>';
-  if (t[5] === 'snow') extra = '<circle cx="24" cy="18" r="2.5" fill="#fff"/><circle cx="62" cy="14" r="2" fill="#fff"/><circle cx="98" cy="26" r="3" fill="#fff"/><circle cx="46" cy="42" r="2.2" fill="#fff"/><circle cx="84" cy="46" r="2" fill="#fff"/>';
-  if (t[5] === 'stars') extra = '<circle cx="26" cy="18" r="1.8" fill="#fff6b3"/><circle cx="72" cy="14" r="1.4" fill="#fff"/><circle cx="104" cy="34" r="2" fill="#fff6b3"/><circle cx="52" cy="42" r="1.5" fill="#fff"/>';
-  if (t[5] === 'clouds') extra = '<rect x="18" y="20" width="34" height="8" rx="4" fill="#fff" opacity=".8"/><rect x="74" y="32" width="38" height="8" rx="4" fill="#fff" opacity=".7"/>';
-  return `<svg viewBox="0 0 130 62" width="100%" height="62" style="display:block;border-radius:10px;border:1px dashed rgba(74,53,96,.25)"><defs><linearGradient id="g_${id}_${night ? 1 : 0}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="130" height="62" fill="url(#g_${id}_${night ? 1 : 0})"/>${extra}</svg>`;
-}
-
-const extraCss = document.createElement('style');
-extraCss.textContent = `
-  .mg-bg-backdrop{position:fixed;inset:0;z-index:10000;background:rgba(36,28,49,.45);display:grid;place-items:center;padding:14px}
-  .mg-bg-sheet{width:min(520px,100%);max-height:88vh;overflow:auto;background:#fcfaf5;color:#3c2e47;border:2px solid #e6ddd0;border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 18px 44px rgba(0,0,0,.22)}
-  .mg-bg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  .mg-bg-card{background:#fff;border:1.5px solid #e6ddd0;border-radius:14px;padding:7px;text-align:left;display:flex;flex-direction:column;gap:4px;box-shadow:none}
-  .mg-bg-card.active{border-color:#e08a3c;box-shadow:0 0 0 2px rgba(224,138,60,.25)}
-  .mg-bg-card b{font-size:13px}.mg-bg-card small{font-size:11px;color:#7a6c85;line-height:1.2}
-  .mg-switch{width:46px;height:26px;border-radius:999px;border:none;background:#cbd5e1;position:relative;padding:0;box-shadow:none}
-  .mg-switch.on{background:#386641}
-  .mg-switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s}
-  .mg-switch.on::after{transform:translateX(20px)}
-  .mg-ks-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-  @media (max-width:520px){.mg-bg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mg-ks-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  .mg-size-sm #mgInput{font-size:14px}.mg-size-lg #mgInput{font-size:20px;padding:12px 16px}
-`;
-document.head.appendChild(extraCss);
-
-function applyThemeNow() {
-  const shell = document.querySelector('.mg-shell');
-  if (shell) {
-    shell.classList.remove('mg-size-sm', 'mg-size-md', 'mg-size-lg');
-    shell.classList.add('mg-size-' + bgCfg.size);
-  }
-}
-
-function openBgSheet() {
-  document.querySelector('.mg-bg-backdrop')?.remove();
-  const back = document.createElement('div');
-  back.className = 'mg-bg-backdrop';
-  const sheet = document.createElement('div');
-  sheet.className = 'mg-bg-sheet';
-  sheet.innerHTML = `
-    <div class="bar"><h2 class="grow">Nền màn luyện</h2><button type="button" class="mini" id="mgBgClose">✕</button></div>
-    <div class="sub">Áp cho mọi màn luyện, đổi lúc nào cũng được.</div>
-    <div class="mg-pills">
-      <button type="button" class="mg-pill ${!bgCfg.night ? 'active' : ''}" id="mgDay">☀️ Ban ngày</button>
-      <button type="button" class="mg-pill ${bgCfg.night ? 'active' : ''}" id="mgNight">🌙 Ban đêm</button>
-    </div>
-    <div class="mg-bg-grid" id="mgBgGrid"></div>
-    <div class="mg-row"><b>Cỡ nội dung</b><div class="mg-pills">${[['sm','Nhỏ'],['md','Vừa'],['lg','Lớn']].map(([k,l])=>`<button type="button" class="mg-pill ${bgCfg.size===k?'active':''}" data-sz="${k}">${l}</button>`).join('')}</div></div>
-    <div class="mg-row"><div><b>Chuyển động</b><div class="sub">Mây trôi, mưa rơi, sao lấp lánh, cực quang.</div></div><button type="button" class="mg-switch ${bgCfg.motion?'on':''}" data-sw="motion"></button></div>
-    <div class="mg-row"><div><b>Âm thanh khi bấm</b><div class="sub">Chuông khi bắt trúng, cảnh báo khi trượt.</div></div><button type="button" class="mg-switch ${bgCfg.sfx?'on':''}" data-sw="sfx"></button></div>
-    <div class="mg-row"><div><b>Tiếng gõ phím</b><div class="sub">Kêu mỗi lần gõ một chữ. Bấm kiểu để nghe thử.</div></div><button type="button" class="mg-switch ${bgCfg.keySoundOn?'on':''}" data-sw="keySoundOn"></button></div>
-    <div class="mg-ks-grid" id="mgKsGrid"></div>
-  `;
-  back.appendChild(sheet);
-  document.body.appendChild(back);
-
-  const drawCards = () => {
-    const grid = sheet.querySelector('#mgBgGrid');
-    grid.innerHTML = THEMES.map(([id, name, desc]) => `
-      <button type="button" class="mg-bg-card ${bgCfg.bg===id?'active':''}" data-bg="${id}">
-        ${svgPreview(id, bgCfg.night)}<b>${name}</b><small>${desc}</small>
-      </button>`).join('');
-    grid.querySelectorAll('[data-bg]').forEach((el) => {
-      el.onclick = () => { bgCfg.bg = el.dataset.bg; saveBgCfg(); drawCards(); applyThemeNow(); };
-    });
-    const ks = sheet.querySelector('#mgKsGrid');
-    ks.innerHTML = KEY_SOUNDS.map(([id, name]) => `
-      <button type="button" class="mg-pill ${bgCfg.keySound===id?'active':''}" data-ks="${id}">${name}</button>`).join('');
-    ks.querySelectorAll('[data-ks]').forEach((el) => {
-      el.onclick = () => { bgCfg.keySound = el.dataset.ks; bgCfg.keySoundOn = true; saveBgCfg(); playKeySound(); drawCards(); };
-    });
-  };
-  drawCards();
-
-  sheet.querySelector('#mgBgClose').onclick = () => back.remove();
-  back.onclick = (e) => { if (e.target === back) back.remove(); };
-  sheet.querySelector('#mgDay').onclick = () => { bgCfg.night = false; saveBgCfg(); openBgSheet(); applyThemeNow(); };
-  sheet.querySelector('#mgNight').onclick = () => { bgCfg.night = true; saveBgCfg(); openBgSheet(); applyThemeNow(); };
-  sheet.querySelectorAll('[data-sz]').forEach((b) => {
-    b.onclick = () => { bgCfg.size = b.dataset.sz; saveBgCfg(); openBgSheet(); applyThemeNow(); };
-  });
-  sheet.querySelectorAll('[data-sw]').forEach((b) => {
-    b.onclick = () => { const k = b.dataset.sw; bgCfg[k] = !bgCfg[k]; saveBgCfg(); b.classList.toggle('on', bgCfg[k]); };
-  });
-}
-
-let activeBgObs = null;
-
-function attachBgButton(root) {
-  if (!root || root.querySelector('#mgBgOpen')) return;
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.id = 'mgBgOpen';
-  b.className = 'mini';
-  b.textContent = '🎨 Nền luyện';
-  b.onclick = openBgSheet;
-
-  const hudPills = root.querySelector('.mg-hud .mg-pills');
-  const topBar = root.querySelector('.mg-top');
-  if (hudPills) hudPills.prepend(b);
-  else if (topBar) topBar.append(b);
-}
-
-function bindKeySoundOnce() {
-  const inp = document.getElementById('mgInput');
-  if (!inp || inp.dataset.ksBound) return;
-  inp.dataset.ksBound = '1';
-  inp.addEventListener('keydown', (e) => {
-    if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
-  });
-}
-
-const origMount = window.CatCatcherGame.mount;
-window.CatCatcherGame.mount = function(el) {
-  origMount(el);
-  attachBgButton(el);
-  applyThemeNow();
-  bindKeySoundOnce();
-
-  if (activeBgObs) activeBgObs.disconnect();
-  activeBgObs = new MutationObserver(() => {
-    attachBgButton(el);
-    applyThemeNow();
-    bindKeySoundOnce();
-  });
-
-  const shell = el.querySelector('.mg-shell') || el;
-  activeBgObs.observe(shell, { childList: true, subtree: true });
-  el._mgBgObs = activeBgObs;
-};
-
-const origUnmount = window.CatCatcherGame.unmount;
-window.CatCatcherGame.unmount = function() {
-  document.querySelector('.mg-shell')?._mgBgObs?.disconnect();
-  if (activeBgObs) {
-    activeBgObs.disconnect();
-    activeBgObs = null;
-  }
-  origUnmount();
-};
 })();
