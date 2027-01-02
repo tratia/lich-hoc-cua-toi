@@ -1214,11 +1214,57 @@ onAuthStateChanged(auth, async (user) => {
 document.body.appendChild(sAuth);
 </script>
 <script src="vocab.js"></script>
+<script src="minigames.js"></script>
 <script>
 document.addEventListener('click', (e) => {
   if (e.target?.closest('#openVocabBtn') && typeof goTo === 'function') goTo('vocab');
 });
 </script>
+  <script>
+(() => {
+  'use strict';
+  const view = document.getElementById('view');
+  const nav = document.getElementById('nav');
+  if (!view || !nav) return;
+
+  let activeMode = 'hub'; // 'hub' | 'progress' | 'minigame'
+
+  function mountGameIfNeeded() {
+    const isVocab = (typeof page !== 'undefined' && page === 'vocab') || location.hash === '#vocab';
+    if (!isVocab || activeMode !== 'minigame') {
+      window.CatCatcherGame?.unmount();
+      return;
+    }
+    if (window.CatCatcherGame && !view.querySelector('.mg-shell')) {
+      window.CatCatcherGame.mount(view);
+    }
+  }
+
+  nav.addEventListener('click', (e) => {
+    const btn = e.target?.closest('button');
+    if (!btn) return;
+    const t = btn.textContent || '';
+    if (t.includes('Minigame')) {
+      activeMode = 'minigame';
+      setTimeout(mountGameIfNeeded, 40);
+    } else if (t.includes('Tiến độ SRS')) {
+      activeMode = 'progress';
+      window.CatCatcherGame?.unmount();
+    } else if (t.includes('Tổng quan') || t.includes('Từ vựng')) {
+      activeMode = 'hub';
+      window.CatCatcherGame?.unmount();
+    } else {
+      activeMode = 'hub';
+      window.CatCatcherGame?.unmount();
+    }
+  }, true);
+
+  new MutationObserver(() => {
+    if (activeMode === 'minigame') mountGameIfNeeded();
+  }).observe(view, { childList: true, subtree: true });
+})();
+</script>
+
 <script>
 (() => {
   'use strict';
