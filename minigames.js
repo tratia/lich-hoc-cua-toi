@@ -2331,13 +2331,30 @@
     };
   })();
 
-  // === 3. NỐI CHỮ ===
+  // === 3. NỐI CHỮ (MÁY LUÔN NỐI LẠI + KHO TỪ DỰ PHÒNG) ===
   window.WordLinkGame = (() => {
+    const FALLBACK_WORDS = [
+      'apple','elephant','tiger','rabbit','table','eagle','earth','house','energy','yellow',
+      'window','orange','egg','goat','tree','ear','river','rain','night','train',
+      'network','knowledge','garden','notebook','key','year','rose','end','door','road',
+      'dream','moon','nest','time','engine','umbrella','actor','idea','animal','lemon',
+      'nurse','east','top','pen','name','eraser','sun','nut','tea','arm'
+    ];
     let host = null, s = null;
 
+    const cleanWord = (w) => norm(w).replace(/[^a-z-]/g, '');
+
     function findNextBotWord(pool, lastChar, used) {
-      const match = pool.find((x) => !used.has(norm(x.word)) && norm(x.word).startsWith(lastChar));
-      return match || null;
+      const fromDeck = pool.find((x) => {
+        const w = cleanWord(x.word);
+        return w.length >= 2 && !used.has(w) && w.startsWith(lastChar);
+      });
+      if (fromDeck) return { word: cleanWord(fromDeck.word), fromDeck: true };
+
+      const fromBot = FALLBACK_WORDS.find((w) => !used.has(w) && w.startsWith(lastChar));
+      if (fromBot) return { word: fromBot, fromDeck: false };
+
+      return null;
     }
 
     function render() {
@@ -2345,51 +2362,84 @@
       const { stats, body } = createSimpleStage(host, '🔗 Nối chữ', start);
       stats.textContent = `🔗 Chuỗi: ${s.chain} · ⭐ Điểm: ${s.score}`;
 
-      const lastChar = norm(s.currentWord).slice(-1);
+      const lastChar = cleanWord(s.currentWord).slice(-1) || 'a';
       body.innerHTML = `
         <div style="text-align:center">
           <div class="sub">Từ hiện tại — nối chữ cái cuối <b>"${lastChar.toUpperCase()}"</b></div>
-          <div style="font-size:30px;font-weight:800;margin:6px 0">${s.currentWord}</div>
+          <div style="font-size:32px;font-weight:800;margin:6px 0">${s.currentWord}</div>
           <div class="sub">${s.msg || 'Gõ từ tiếng Anh bắt đầu bằng chữ cái trên rồi bấm Enter.'}</div>
         </div>
-        <div class="mg-input-bar" style="border:none;padding:0">
+        <div class="mg-input-bar" style="border:none;padding:0;gap:8px">
           <input id="mgInput" type="text" autocomplete="off" placeholder="Nhập từ bắt đầu bằng ${lastChar.toUpperCase()}…">
+          <button type="button" class="mini" id="wlBotTurn">🤖 Máy đi trước</button>
         </div>
         <div class="sub" style="text-align:center">Đã dùng: ${[...s.used].slice(-8).join(' → ')}</div>
       `;
+
       const inp = body.querySelector('#mgInput');
       inp.focus();
+
+      const botReply = (fromChar, playerWord) => {
+        const bot = findNextBotWord(s.pool, fromChar, s.used);
+        if (bot) {
+          s.used.add(bot.word);
+          s.currentWord = bot.word;
+          s.msg = playerWord
+            ? `Bạn nối "${playerWord}" → Máy nối "${bot.word}"${bot.fromDeck ? ' (từ bộ từ)' : ''}.`
+            : `Máy mở lượt với "${bot.word}".`;
+        } else {
+          s.msg = `Hết từ bắt đầu bằng "${fromChar.toUpperCase()}" — bạn thắng ván này!`;
+          s.score += 20;
+        }
+      };
+
+      body.querySelector('#wlBotTurn').onclick = () => {
+        botReply(lastChar, '');
+        render();
+      };
+
       inp.addEventListener('keydown', (e) => {
         if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
         if (e.key !== 'Enter') return;
-        const ans = norm(inp.value);
+        const ans = cleanWord(inp.value);
         if (!ans) return;
-        if (!ans.startsWith(lastChar)) { s.msg = `Cần bắt đầu bằng "${lastChar.toUpperCase()}"!`; beep('miss', true); render(); return; }
-        if (s.used.has(ans)) { s.msg = 'Từ này đã dùng rồi!'; beep('miss', true); render(); return; }
+        if (!ans.startsWith(lastChar)) {
+          s.msg = `Cần bắt đầu bằng "${lastChar.toUpperCase()}"!`;
+          beep('miss', true);
+          render();
+          return;
+        }
+        if (s.used.has(ans)) {
+          s.msg = 'Từ này đã dùng rồi!';
+          beep('miss', true);
+          render();
+          return;
+        }
 
         s.used.add(ans);
         s.chain += 1;
         s.score += 10;
         beep('hit', true);
 
-        const bot = findNextBotWord(s.pool, ans.slice(-1), s.used);
-        if (bot) {
-          s.used.add(norm(bot.word));
-          s.currentWord = bot.word;
-          s.msg = `Bạn nối "${ans}" → Máy nối "${bot.word}".`;
-        } else {
-          s.currentWord = ans;
-          s.msg = `Bạn nối "${ans}" — Máy hết từ để nối, bạn thắng lượt!`;
-          s.score += 20;
-        }
+        botReply(ans.slice(-1), ans);
         render();
       });
     }
 
     function start() {
       const pool = flattenPool(true);
-      const startItem = pool[Math.floor(Math.random() * pool.length)];
-      s = { pool, used: new Set([norm(startItem.word)]), currentWord: startItem.word, chain: 0, score: 0, msg: '' };
+      const candidates = pool.map((x) => cleanWord(x.word)).filter((w) => w.length >= 2);
+      const startWord = candidates.length
+        ? candidates[Math.floor(Math.random() * candidates.length)]
+        : FALLBACK_WORDS[Math.floor(Math.random() * FALLBACK_WORDS.length)];
+      s = {
+        pool,
+        used: new Set([startWord]),
+        currentWord: startWord,
+        chain: 0,
+        score: 0,
+        msg: 'Máy đã sẵn sàng nối lại — gõ từ của bạn nhé!'
+      };
       render();
     }
 
