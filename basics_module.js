@@ -51,103 +51,155 @@
     { sym: 'j', group: 'cons', title: 'Phụ âm /j/', kind: 'Hữu thanh', example: 'yes', ipa: '/jes/', meaning: 'vâng', mouth: 'Hơi bè nhẹ.', tongue: 'Nâng giữa lưỡi lên.', breath: 'Rung dây thanh.', confuse: '/dʒ/', tip: 'Giống "d/gi" nhẹ miền Nam.', words: [['year','năm','/jɪər/'],['yellow','vàng','/ˈjel.əʊ/']] }
   ];
 
+  const VISUAL_SETS = [
+    {
+      id: 'veg', title: 'Vegetables (Các loại rau)',
+      items: [
+        ['lettuce', '/ˈlet.ɪs/', 'xà lách', '🥬'], ['cabbage', '/ˈkæb.ɪdʒ/', 'bắp cải', '🥗'], ['corn', '/kɔːn/', 'ngô / bắp', '🌽'],
+        ['tomato', '/təˈmɑː.təʊ/', 'cà chua', '🍅'], ['potato', '/pəˈteɪ.təʊ/', 'khoai tây', '🥔'], ['carrot', '/ˈkær.ət/', 'cà rốt', '🥕'],
+        ['garlic', '/ˈɡɑː.lɪk/', 'tỏi', '🧄'], ['onion', '/ˈʌn.jən/', 'hành tây', '🧅'], ['broccoli', '/ˈbrɒk.əl.i/', 'bông cải xanh', '🥦'],
+        ['eggplant', '/ˈeɡ.plɑːnt/', 'cà tím', '🍆'], ['chili', '/ˈtʃɪl.i/', 'ớt', '🌶️'], ['pumpkin', '/ˈpʌmp.kɪn/', 'bí ngô', '🎃']
+      ]
+    },
+    {
+      id: 'fruit', title: 'Fruits (Trái cây)',
+      items: [
+        ['apple', '/ˈæp.əl/', 'táo', '🍎'], ['banana', '/bəˈnɑː.nə/', 'chuối', '🍌'], ['orange', '/ˈɒr.ɪndʒ/', 'cam', '🍊'],
+        ['grape', '/ɡreɪp/', 'nho', '🍇'], ['watermelon', '/ˈwɔː.təˌmel.ən/', 'dưa hấu', '🍉'], ['strawberry', '/ˈstrɔː.bər.i/', 'dâu tây', '🍓']
+      ]
+    },
+    {
+      id: 'anim', title: 'Animals (Động vật)',
+      items: [
+        ['cat', '/kæt/', 'mèo', '🐱'], ['dog', '/dɒɡ/', 'chó', '🐶'], ['cow', '/kaʊ/', 'bò', '🐮'],
+        ['bird', '/bɜːd/', 'chim', '🐦'], ['fish', '/fɪʃ/', 'cá', '🐟'], ['frog', '/frɒɡ/', 'ếch', '🐸']
+      ]
+    }
+  ];
+
   const SECTIONS = [
     {
-      id: 'pron',
-      num: 1,
-      title: 'Phát âm',
-      sub: 'Bảng chữ cái & Phiên âm IPA',
+      id: 'pron', num: 1, title: 'Phát âm', sub: 'Bảng chữ cái & Phiên âm IPA',
       items: [
-        { id: 'alpha', badge: 'Aa', label: 'Bảng chữ cái', type: 'vocab', cards: [
-          ['A', 'ey', 'chữ A', '🍎'], ['B', 'bee', 'chữ B', '🐝'], ['C', 'see', 'chữ C', '🐱'],
-          ['D', 'dee', 'chữ D', '🐶'], ['E', 'ee', 'chữ E', '🦅'], ['F', 'ef', 'chữ F', '🦊'],
-          ['G', 'jee', 'chữ G', '🍇'], ['H', 'aitch', 'chữ H', '🏠'], ['I', 'eye', 'chữ I', '🍨']
-        ]},
+        {
+          id: 'alpha', badge: 'Aa', label: 'Bảng chữ cái', type: 'vocab',
+          theory: 'Tiếng Anh có 26 chữ cái nhưng khoảng 44 âm. Khi đánh vần, chú ý tên chữ cái thường khác âm đầu của từ (ví dụ: H đọc /eɪtʃ/, W đọc /ˈdʌb.əl.juː/).',
+          cards: [
+            ['A', 'ey', 'chữ A', '🍎'], ['B', 'bee', 'chữ B', '🐝'], ['C', 'see', 'chữ C', '🐱'],
+            ['D', 'dee', 'chữ D', '🐶'], ['E', 'ee', 'chữ E', '🦅'], ['F', 'ef', 'chữ F', '🦊'],
+            ['G', 'jee', 'chữ G', '🍇'], ['H', 'aitch', 'chữ H', '🏠'], ['I', 'eye', 'chữ I', '🍨']
+          ]
+        },
         { id: 'ipa', badge: '/ə/', label: 'Phiên âm IPA', type: 'ipa' }
       ]
     },
     {
-      id: 'phrases',
-      num: 2,
-      title: 'Câu sáo dỡ',
-      sub: 'Giao tiếp ngắn gọn hằng ngày',
+      id: 'phrases', num: 2, title: 'Câu sáo dỡ', sub: 'Giao tiếp ngắn gọn hằng ngày',
       items: [
-        { id: 'wh', badge: 'WH?', label: 'Câu hỏi WH', type: 'vocab', cards: [
-          ['What is this?', '/wɒt ɪz ðɪs/', 'Đây là cái gì?', '❓'],
-          ['Where are you going?', '/weər ɑː juː ˈɡəʊ.ɪŋ/', 'Bạn đang đi đâu?', '🧭'],
-          ['How much is it?', '/haʊ mʌtʃ ɪz ɪt/', 'Cái này bao nhiêu tiền?', '🏷️'],
-          ['Why not?', '/waɪ nɒt/', 'Tại sao không?', '💡']
-        ]},
-        { id: 'intro', badge: 'Hi', label: 'Giới thiệu bản thân', type: 'vocab', cards: [
-          ['Nice to meet you', '/naɪs tuː miːt juː/', 'Rất vui được gặp bạn', '🤝'],
-          ['I am a student', '/aɪ æm ə ˈstjuː.dənt/', 'Tôi là học sinh', '🎒'],
-          ['Can you repeat that?', '/kæn juː rɪˈpiːt ðæt/', 'Bạn nhắc lại được không?', '🔁']
-        ]}
+        {
+          id: 'wh', badge: 'WH?', label: 'Câu hỏi WH', type: 'vocab',
+          theory: 'Công thức: Từ để hỏi (What/Where/When/Why/How) + trợ động từ (do/does/is/are) + chủ ngữ + động từ. Giọng thường hạ ở cuối câu hỏi WH.',
+          cards: [
+            ['What is this?', '/wɒt ɪz ðɪs/', 'Đây là cái gì?', '❓'],
+            ['Where are you going?', '/weər ɑː juː ˈɡəʊ.ɪŋ/', 'Bạn đang đi đâu?', '🧭'],
+            ['How much is it?', '/haʊ mʌtʃ ɪz ɪt/', 'Cái này bao nhiêu tiền?', '🏷️'],
+            ['Why not?', '/waɪ nɒt/', 'Tại sao không?', '💡']
+          ]
+        },
+        {
+          id: 'intro', badge: 'Hi', label: 'Giới thiệu bản thân', type: 'vocab',
+          theory: 'Dùng "Nice to meet you" khi gặp lần đầu; dùng "Can you repeat that?" hoặc "Could you speak slower?" để xin nhắc lại lịch sự.',
+          cards: [
+            ['Nice to meet you', '/naɪs tuː miːt juː/', 'Rất vui được gặp bạn', '🤝'],
+            ['I am a student', '/aɪ æm ə ˈstjuː.dənt/', 'Tôi là học sinh', '🎒'],
+            ['Can you repeat that?', '/kæn juː rɪˈpiːt ðæt/', 'Bạn nhắc lại được không?', '🔁']
+          ]
+        }
       ]
     },
     {
-      id: 'numbers',
-      num: 3,
-      title: 'Đếm số',
-      sub: 'Số đếm, thứ tự & số lớn',
+      id: 'numbers', num: 3, title: 'Đếm số', sub: 'Số đếm, thứ tự & số lớn',
       items: [
-        { id: 'cardinal', badge: '123', label: 'Số đếm', type: 'vocab', cards: [
-          ['one', '/wʌn/', '1', '1️⃣'], ['two', '/tuː/', '2', '2️⃣'], ['three', '/θriː/', '3', '3️⃣'],
-          ['ten', '/ten/', '10', '🔟'], ['twenty', '/ˈtwen.ti/', '20', '🔢'], ['hundred', '/ˈhʌn.drəd/', '100', '💯']
-        ]},
-        { id: 'ordinal', badge: '1st', label: 'Số thứ tự', type: 'vocab', cards: [
-          ['first', '/fɜːst/', 'thứ nhất', '🥇'], ['second', '/ˈsek.ənd/', 'thứ hai', '🥈'],
-          ['third', '/θɜːd/', 'thứ ba', '🥉'], ['last', '/lɑːst/', 'cuối cùng', '🏁']
-        ]}
+        {
+          id: 'cardinal', badge: '123', label: 'Số đếm', type: 'vocab',
+          theory: 'Phân biệt "-teen" (13–19, nhấn âm cuối /ˌtiːn/) và "-ty" (20, 30... nhấn âm đầu). Số hàng trăm/nghìn dùng dấu phẩy phân tách nhóm 3 chữ số.',
+          cards: [
+            ['one', '/wʌn/', '1', '1️⃣'], ['two', '/tuː/', '2', '2️⃣'], ['three', '/θriː/', '3', '3️⃣'],
+            ['ten', '/ten/', '10', '🔟'], ['twenty', '/ˈtwen.ti/', '20', '🔢'], ['hundred', '/ˈhʌn.drəd/', '100', '💯']
+          ]
+        },
+        {
+          id: 'ordinal', badge: '1st', label: 'Số thứ tự', type: 'vocab',
+          theory: 'Dùng cho ngày tháng, tầng lầu, thứ hạng. Bất quy tắc: 1st (first), 2nd (second), 3rd (third); còn lại đa số thêm -th (nhớ bỏ -e ở fifth/ninth).',
+          cards: [
+            ['first', '/fɜːst/', 'thứ nhất', '🥇'], ['second', '/ˈsek.ənd/', 'thứ hai', '🥈'],
+            ['third', '/θɜːd/', 'thứ ba', '🥉'], ['last', '/lɑːst/', 'cuối cùng', '🏁']
+          ]
+        }
       ]
     },
     {
-      id: 'time',
-      num: 4,
-      title: 'Thời gian',
-      sub: 'Lịch, thứ ngày & cách nói giờ',
+      id: 'time', num: 4, title: 'Thời gian', sub: 'Lịch, thứ ngày & cách nói giờ',
       items: [
-        { id: 'days', badge: 'Mon', label: 'Thứ & Buổi', type: 'vocab', cards: [
-          ['Monday', '/ˈmʌn.deɪ/', 'Thứ Hai', '📅'], ['morning', '/ˈmɔː.nɪŋ/', 'buổi sáng', '🌅'],
-          ['afternoon', '/ˌɑːf.təˈnuːn/', 'buổi chiều', '☀️'], ['midnight', '/ˈmɪd.naɪt/', 'nửa đêm', '🌙']
-        ]},
-        { id: 'clock', badge: '3:30', label: 'Cách nói giờ', type: 'vocab', cards: [
-          ['half past three', '/hɑːf pɑːst θriː/', '3 giờ 30', '🕒'],
-          ['a quarter to four', '/ə ˈkwɔː.tər tuː fɔːr/', '4 giờ kém 15', '⏰'],
-          ['on time', '/ɒn taɪm/', 'đúng giờ', '✅']
-        ]}
+        {
+          id: 'days', badge: 'Mon', label: 'Thứ & Buổi', type: 'vocab',
+          theory: 'Giới từ: "on" + thứ/ngày cụ thể (on Monday); "in" + tháng/năm/buổi (in the morning); "at" + giờ cụ thể hoặc midnight/noon.',
+          cards: [
+            ['Monday', '/ˈmʌn.deɪ/', 'Thứ Hai', '📅'], ['morning', '/ˈmɔː.nɪŋ/', 'buổi sáng', '🌅'],
+            ['afternoon', '/ˌɑːf.təˈnuːn/', 'buổi chiều', '☀️'], ['midnight', '/ˈmɪd.naɪt/', 'nửa đêm', '🌙']
+          ]
+        },
+        {
+          id: 'clock', badge: '3:30', label: 'Cách nói giờ', type: 'vocab',
+          theory: 'Phút 01–30 dùng "past" (hơn); phút 31–59 dùng "to" (kém giờ kế tiếp). 15 phút = a quarter, 30 phút = half.',
+          cards: [
+            ['half past three', '/hɑːf pɑːst θriː/', '3 giờ 30', '🕒'],
+            ['a quarter to four', '/ə ˈkwɔː.tər tuː fɔːr/', '4 giờ kém 15', '⏰'],
+            ['on time', '/ɒn taɪm/', 'đúng giờ', '✅']
+          ]
+        }
       ]
     },
     {
-      id: 'life',
-      num: 5,
-      title: 'Đời sống',
-      sub: 'Tiền tệ, màu sắc & đồ vật quanh ta',
+      id: 'life', num: 5, title: 'Đời sống', sub: 'Tiền tệ, màu sắc & đồ vật quanh ta',
       items: [
-        { id: 'money', badge: '$', label: 'Tiền & Giá cả', type: 'vocab', cards: [
-          ['receipt', '/rɪˈsiːt/', 'hóa đơn', '🧾'], ['change', '/tʃeɪndʒ/', 'tiền thừa', '🪙'],
-          ['discount', '/ˈdɪs.kaʊnt/', 'giảm giá', '🏷️'], ['cash', '/kæʃ/', 'tiền mặt', '💵']
-        ]},
-        { id: 'colors', badge: '🎨', label: 'Màu sắc & Hình', type: 'vocab', cards: [
-          ['triangle', '/ˈtraɪ.æŋ.ɡəl/', 'hình tam giác', '🔺'], ['circle', '/ˈsɜː.kəl/', 'hình tròn', '⭕'],
-          ['purple', '/ˈpɜː.pəl/', 'màu tím', '🟣'], ['emerald', '/ˈem.ər.əld/', 'xanh ngọc', '🟢']
-        ]}
+        {
+          id: 'money', badge: '$', label: 'Tiền & Giá cả', type: 'vocab',
+          theory: 'Khi hỏi giá dùng "How much is this?" (số ít) hoặc "How much are these?" (số nhiều). Tiền thừa khi thanh toán gọi là "change".',
+          cards: [
+            ['receipt', '/rɪˈsiːt/', 'hóa đơn', '🧾'], ['change', '/tʃeɪndʒ/', 'tiền thừa', '🪙'],
+            ['discount', '/ˈdɪs.kaʊnt/', 'giảm giá', '🏷️'], ['cash', '/kæʃ/', 'tiền mặt', '💵']
+          ]
+        },
+        {
+          id: 'colors', badge: '🎨', label: 'Màu sắc & Hình', type: 'vocab',
+          theory: 'Tính từ màu sắc/hình dạng đứng trước danh từ (a red triangle). Trong hình học phẳng: circle (tròn), triangle (tam giác), square (vuông).',
+          cards: [
+            ['triangle', '/ˈtraɪ.æŋ.ɡəl/', 'hình tam giác', '🔺'], ['circle', '/ˈsɜː.kəl/', 'hình tròn', '⭕'],
+            ['purple', '/ˈpɜː.pəl/', 'màu tím', '🟣'], ['emerald', '/ˈem.ər.əld/', 'xanh ngọc', '🟢']
+          ]
+        }
       ]
     },
     {
-      id: 'math',
-      num: 6,
-      title: 'Toán',
-      sub: 'Phép tính, phân số & tỷ lệ',
+      id: 'math', num: 6, title: 'Toán', sub: 'Phép tính, phân số & tỷ lệ',
       items: [
-        { id: 'ops', badge: '+−×÷', label: 'Phép tính cơ bản', type: 'vocab', cards: [
-          ['addition', '/əˈdɪʃ.ən/', 'phép cộng (+)', '➕'], ['subtraction', '/səbˈtræk.ʃən/', 'phép trừ (−)', '➖'],
-          ['multiplication', '/ˌmʌl.tɪ.plɪˈkeɪ.ʃən/', 'phép nhân (×)', '✖️'], ['division', '/dɪˈvɪʒ.ən/', 'phép chia (÷)', '➗']
-        ]},
-        { id: 'frac', badge: '1/2', label: 'Phân số & Phần trăm', type: 'vocab', cards: [
-          ['fraction', '/ˈfræk.ʃən/', 'phân số', '½'], ['percent', '/pəˈsent/', 'phần trăm (%)', '%'],
-          ['average', '/ˈæv.ər.ɪdʒ/', 'trung bình', '📊'], ['equation', '/ɪˈkweɪ.ʒən/', 'phương trình', '📐']
-        ]}
+        {
+          id: 'ops', badge: '+−×÷', label: 'Phép tính cơ bản', type: 'vocab',
+          theory: 'Đọc phép tính: 3 + 2 = 5 (three plus two is five), 8 − 3 = 5 (eight minus three is five), 4 × 2 = 8 (four times two is eight), 10 ÷ 2 = 5.',
+          cards: [
+            ['addition', '/əˈdɪʃ.ən/', 'phép cộng (+)', '➕'], ['subtraction', '/səbˈtræk.ʃən/', 'phép trừ (−)', '➖'],
+            ['multiplication', '/ˌmʌl.tɪ.plɪˈkeɪ.ʃən/', 'phép nhân (×)', '✖️'], ['division', '/dɪˈvɪʒ.ən/', 'phép chia (÷)', '➗']
+          ]
+        },
+        {
+          id: 'frac', badge: '1/2', label: 'Phân số & Phần trăm', type: 'vocab',
+          theory: 'Tử số đọc bằng số đếm, mẫu số đọc bằng số thứ tự (thêm "s" nếu tử > 1): 1/3 = one third, 2/3 = two thirds. 50% = fifty percent.',
+          cards: [
+            ['fraction', '/ˈfræk.ʃən/', 'phân số', '½'], ['percent', '/pəˈsent/', 'phần trăm (%)', '%'],
+            ['average', '/ˈæv.ər.ɪdʒ/', 'trung bình', '📊'], ['equation', '/ɪˈkweɪ.ʒən/', 'phương trình', '📐']
+          ]
+        }
       ]
     }
   ];
@@ -156,21 +208,48 @@
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-  function speakEn(text) {
+  function speakEn(text, rate = 1) {
     if (!text || !('speechSynthesis' in window)) return;
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'en-US';
+      u.rate = rate;
       speechSynthesis.speak(u);
     } catch {}
+  }
+
+  // Phát âm mô phỏng ngắn (Web Audio) để tách cảm giác "âm" khỏi "từ đầy đủ"
+  function playIpaTone(item) {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return speakEn(item.example, 0.85);
+      const ctx = new Ctx();
+      const now = ctx.currentTime;
+      const isVowel = item.group !== 'cons';
+      const dur = item.sym.includes('ː') ? 0.55 : item.group === 'dip' ? 0.48 : 0.24;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = isVowel ? 'triangle' : 'sawtooth';
+      const baseF = isVowel ? (item.sym.includes('i') ? 320 : item.sym.includes('u') ? 210 : 260) : 140;
+      osc.frequency.setValueAtTime(baseF, now);
+      if (item.group === 'dip') osc.frequency.exponentialRampToValueAtTime(baseF * 1.35, now + dur);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+      setTimeout(() => ctx.close().catch(() => {}), (dur + 0.2) * 1000);
+    } catch {
+      speakEn(item.example, 0.85);
+    }
   }
 
   function loadProgress() {
     try { return JSON.parse(localStorage.getItem(BASIC_KEY) || '{}'); }
     catch { return {}; }
   }
-
   function saveProgress(p) {
     try { localStorage.setItem(BASIC_KEY, JSON.stringify(p)); } catch {}
   }
@@ -181,27 +260,16 @@
       const raw = JSON.parse(localStorage.getItem(VOCAB_KEY) || 'null');
       if (raw && Array.isArray(raw.decks)) store = { updatedAt: raw.updatedAt || 0, decks: raw.decks };
     } catch {}
-
     const id = 'basics-' + deckTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     let deck = store.decks.find((d) => d.id === id);
-    if (!deck) {
-      deck = { id, name: 'Căn bản · ' + deckTitle, cards: [] };
-      store.decks.unshift(deck);
-    }
+    if (!deck) { deck = { id, name: 'Căn bản · ' + deckTitle, cards: [] }; store.decks.unshift(deck); }
     const existing = new Set((deck.cards || []).map((c) => String(c.word || '').toLowerCase()));
     let added = 0;
     for (const [word, ipa, meaning] of entries) {
       const k = String(word).toLowerCase();
       if (existing.has(k)) continue;
-      deck.cards.push({
-        id: 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        word,
-        ipa: ipa || '',
-        meaning,
-        srs: { reps: 0, interval: 0, ease: 2.5, due: 0 }
-      });
-      existing.add(k);
-      added += 1;
+      deck.cards.push({ id: 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), word, ipa: ipa || '', meaning, srs: { reps: 0, interval: 0, ease: 2.5, due: 0 } });
+      existing.add(k); added += 1;
     }
     store.updatedAt = Date.now();
     try { localStorage.setItem(VOCAB_KEY, JSON.stringify(store)); } catch {}
@@ -226,7 +294,7 @@
       .bh-circle{width:68px;height:68px;border-radius:999px;background:#fff;border:3px solid #f59e0b;display:grid;place-items:center;font-weight:900;font-size:18px;color:#1f2937;box-shadow:0 5px 0 #e5e7eb}
       .bh-node.done .bh-circle{background:#fef3c7;border-color:#16a34a}
       .bh-side{background:#fff;border:1.5px solid #e7decb;border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:12px;position:sticky;top:14px}
-      .bh-modes{display:flex;flex-wrap:wrap;gap:8px}
+      .bh-theory{background:#fffbeb;border:1.5px solid #fcd34d;border-radius:16px;padding:12px 14px;font-size:13.5px;line-height:1.55}
       .bh-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:12px}
       .bh-card{background:#fff;border:1.5px solid #e7decb;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;transition:transform .12s,border-color .12s}
       .bh-card:hover{transform:translateY(-2px);border-color:#f59e0b}
@@ -235,63 +303,47 @@
       .bh-ipa-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
       @media (max-width:520px){.bh-ipa-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
       .bh-ipa-tile{border:1.5px solid #e5e7eb;border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;background:#fff}
-      .bh-ipa-tile.mono{background:#fdf2f4}
-      .bh-ipa-tile.dip{background:#fef7e6}
-      .bh-ipa-tile.cons{background:#eff6ff}
+      .bh-ipa-tile.mono{background:#fdf2f4}.bh-ipa-tile.dip{background:#fef7e6}.bh-ipa-tile.cons{background:#eff6ff}
       .bh-ipa-tile.active{border-color:#ea580c;box-shadow:0 0 0 2px rgba(234,88,12,.25)}
       .bh-detail{background:#fff;border:1.5px solid #e7decb;border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:12px}
       .bh-mouth{background:#f7f3e8;border-radius:16px;padding:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}
+      .bh-vis-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;background:#fff;border:1.5px solid #e7decb;border-radius:22px;padding:18px}
+      .bh-vis-item{border:1.5px solid #e5e7eb;border-radius:16px;padding:12px 10px;background:#fcfaf4;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;text-align:center;transition:transform .12s,border-color .12s}
+      .bh-vis-item:hover,.bh-vis-item.active{transform:translateY(-2px);border-color:#2563eb;background:#eff6ff}
+      .bh-vis-ico{font-size:44px;line-height:1}
       .bh-toast{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:8px 12px;border-radius:12px;font-weight:800;font-size:13px}
     `;
     document.head.appendChild(st);
   }
 
-  let host = null;
-  let view = 'path'; // 'path' | 'topic' | 'ipa'
-  let activeTopic = null;
-  let displayMode = 'both'; // 'both' | 'img' | 'quiz'
-  let selectedIpa = IPA_ITEMS[0];
-  let toastMsg = '';
+  let host = null, view = 'path', activeTopic = null, displayMode = 'both';
+  let selectedIpa = IPA_ITEMS[0], visualSetId = VISUAL_SETS[0].id, revealedVisual = new Set(), listenTarget = null, toastMsg = '';
 
   function renderPath(shell) {
     const prog = loadProgress();
     const doneCount = Object.values(prog).filter(Boolean).length;
-
-    const top = document.createElement('div');
-    top.className = 'bh-top';
+    const top = document.createElement('div'); top.className = 'bh-top';
     top.innerHTML = `<b>📘 Căn bản · Lộ trình 6 chủ đề tương tác</b><span class="sub">Đã học: <b>${doneCount}</b> mục</span>`;
-    const back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'mini';
-    back.textContent = '← Về Từ vựng';
-    back.onclick = () => {
-      if (typeof window.setVocabSubTab === 'function') window.setVocabSubTab('hub');
-      else if (typeof goTo === 'function') goTo('vocab');
-    };
-    top.appendChild(back);
+    const btns = document.createElement('div'); btns.className = 'mg-pills';
+    const visBtn = document.createElement('button'); visBtn.type = 'button'; visBtn.className = 'mini primary'; visBtn.textContent = '🖼️ Hình ảnh tương tác';
+    visBtn.onclick = () => { view = 'visual'; render(); };
+    const back = document.createElement('button'); back.type = 'button'; back.className = 'mini'; back.textContent = '← Về Từ vựng';
+    back.onclick = () => { if (typeof window.setVocabSubTab === 'function') window.setVocabSubTab('hub'); else if (typeof goTo === 'function') goTo('vocab'); };
+    btns.append(visBtn, back); top.appendChild(btns);
 
-    const grid = document.createElement('div');
-    grid.className = 'bh-grid';
-
-    const pathCol = document.createElement('div');
-    pathCol.className = 'bh-path';
+    const grid = document.createElement('div'); grid.className = 'bh-grid';
+    const pathCol = document.createElement('div'); pathCol.className = 'bh-path';
     SECTIONS.forEach((sec, idx) => {
-      const hdr = document.createElement('div');
-      hdr.className = 'bh-sec-hdr' + (idx > 0 ? ' muted' : '');
+      const hdr = document.createElement('div'); hdr.className = 'bh-sec-hdr' + (idx > 0 ? ' muted' : '');
       hdr.innerHTML = `<span>${sec.num}</span><span>${esc(sec.title)}</span><small style="margin-left:auto;opacity:.85">${esc(sec.sub)}</small>`;
       pathCol.appendChild(hdr);
-
-      const nodes = document.createElement('div');
-      nodes.className = 'bh-nodes';
+      const nodes = document.createElement('div'); nodes.className = 'bh-nodes';
       sec.items.forEach((it) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'bh-node' + (prog[it.id] ? ' done' : '');
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'bh-node' + (prog[it.id] ? ' done' : '');
         btn.innerHTML = `<span class="bh-circle">${esc(it.badge)}</span><b>${esc(it.label)}</b>`;
         btn.onclick = () => {
-          prog[it.id] = true;
-          saveProgress(prog);
-          if (it.type === 'ipa') { view = 'ipa'; }
+          prog[it.id] = true; saveProgress(prog);
+          if (it.type === 'ipa') view = 'ipa';
           else { activeTopic = { section: sec.title, ...it }; view = 'topic'; }
           render();
         };
@@ -300,29 +352,26 @@
       pathCol.appendChild(nodes);
     });
 
-    const side = document.createElement('div');
-    side.className = 'bh-side';
+    const side = document.createElement('div'); side.className = 'bh-side';
     side.innerHTML = `
-      <div class="sub">Chủ đề đề xuất</div>
-      <h3 style="margin:0">Bảng phiên âm IPA & Mẹo khẩu hình</h3>
-      <div class="sub">Nhấn vào nút IPA để nghe nguyên âm đơn, nguyên âm đôi, phụ âm và xem khẩu hình miệng/lưỡi/hơi.</div>
-      <button type="button" class="primary" id="bhOpenIpa">Mở bảng IPA ngay</button>
+      <div class="sub">Học trực quan kiểu LanguageGuide</div>
+      <h3 style="margin:0">Bảng hình ảnh tương tác</h3>
+      <div class="sub">Bấm vào hình rau củ, trái cây, động vật để nghe phát âm và hiện chữ tiếng Anh.</div>
+      <button type="button" class="primary" id="bhOpenVisual">Mở bảng hình ảnh</button>
+      <button type="button" class="mini" id="bhOpenIpa">Mở bảng phiên âm IPA</button>
       ${toastMsg ? `<div class="bh-toast">${esc(toastMsg)}</div>` : ''}
     `;
-
-    grid.append(pathCol, side);
-    shell.replaceChildren(top, grid);
+    grid.append(pathCol, side); shell.replaceChildren(top, grid);
+    side.querySelector('#bhOpenVisual').onclick = () => { view = 'visual'; render(); };
     side.querySelector('#bhOpenIpa').onclick = () => { view = 'ipa'; render(); };
   }
 
   function renderTopic(shell) {
     const t = activeTopic;
     if (!t) { view = 'path'; render(); return; }
-    const top = document.createElement('div');
-    top.className = 'bh-top';
+    const top = document.createElement('div'); top.className = 'bh-top';
     top.innerHTML = `<b>📘 ${esc(t.section)} · ${esc(t.label)}</b>`;
-    const btns = document.createElement('div');
-    btns.className = 'mg-pills';
+    const btns = document.createElement('div'); btns.className = 'mg-pills';
     btns.innerHTML = `
       <button type="button" class="mini ${displayMode === 'both' ? 'active' : ''}" data-dm="both">Hình + Chữ</button>
       <button type="button" class="mini ${displayMode === 'img' ? 'active' : ''}" data-dm="img">Chỉ hình (tự đoán)</button>
@@ -331,8 +380,11 @@
     `;
     top.appendChild(btns);
 
-    const grid = document.createElement('div');
-    grid.className = 'bh-cards';
+    const theory = document.createElement('div');
+    theory.className = 'bh-theory';
+    theory.innerHTML = `<b>📖 Lý thuyết trọng tâm:</b> ${esc(t.theory || '')}`;
+
+    const grid = document.createElement('div'); grid.className = 'bh-cards';
     grid.innerHTML = t.cards.map(([word, ipa, meaning, ico]) => `
       <button type="button" class="bh-card" data-say="${esc(word)}">
         <div style="font-size:34px">${ico}</div>
@@ -344,28 +396,19 @@
       </button>
     `).join('');
 
-    shell.replaceChildren(top, grid);
-    if (toastMsg) {
-      const toast = document.createElement('div');
-      toast.className = 'bh-toast';
-      toast.textContent = toastMsg;
-      shell.insertBefore(toast, grid);
-    }
-
-    btns.querySelectorAll('[data-dm]').forEach((b) => {
-      b.onclick = () => { displayMode = b.dataset.dm; render(); };
-    });
+    shell.replaceChildren(top, theory, grid);
+    if (toastMsg) { const toast = document.createElement('div'); toast.className = 'bh-toast'; toast.textContent = toastMsg; shell.insertBefore(toast, theory); }
+    btns.querySelectorAll('[data-dm]').forEach((b) => { b.onclick = () => { displayMode = b.dataset.dm; render(); }; });
     btns.querySelector('#bhImport').onclick = () => {
       const n = importToVocabDeck(t.label, t.cards.map(([w, ipa, m]) => [w, ipa, m]));
-      toastMsg = n ? `Đã nạp ${n} mục vào bộ từ "${t.label}".` : 'Các mục này đã có trong bộ từ.';
-      render();
+      toastMsg = n ? `Đã nạp ${n} mục vào bộ từ "${t.label}".` : 'Các mục này đã có trong bộ từ.'; render();
     };
     btns.querySelector('#bhBack').onclick = () => { toastMsg = ''; view = 'path'; render(); };
-    grid.querySelectorAll('[data-say]').forEach((card) => {
+    grid.querySelectorAll('[data-say]').forEach((card, idx) => {
       card.onclick = () => {
         speakEn(card.dataset.say);
-        if (displayMode === 'img') {
-          const idx = Number([...grid.children].indexOf(card));
+        if (displayMode === 'img' && !card.dataset.open) {
+          card.dataset.open = '1';
           const [w, ipa, m] = t.cards[idx];
           card.insertAdjacentHTML('beforeend', `<div style="margin-top:4px"><b>${esc(w)}</b> <span class="sub">${esc(ipa)}</span> · ${esc(m)}</div>`);
         }
@@ -375,101 +418,119 @@
 
   function renderIpa(shell) {
     const cur = selectedIpa || IPA_ITEMS[0];
-    const top = document.createElement('div');
-    top.className = 'bh-top';
+    const top = document.createElement('div'); top.className = 'bh-top';
     top.innerHTML = `<b>🎙️ Phiên âm IPA · ${IPA_ITEMS.length} âm chuẩn</b>`;
-    const btns = document.createElement('div');
-    btns.className = 'mg-pills';
-    btns.innerHTML = `
-      <button type="button" class="mini" id="bhIpaImport">＋ Nạp từ mẫu vào bộ từ</button>
-      <button type="button" class="mini" id="bhBack">← Lộ trình</button>
-    `;
+    const btns = document.createElement('div'); btns.className = 'mg-pills';
+    btns.innerHTML = `<button type="button" class="mini" id="bhIpaImport">＋ Nạp từ mẫu vào bộ từ</button><button type="button" class="mini" id="bhBack">← Lộ trình</button>`;
     top.appendChild(btns);
 
-    const layout = document.createElement('div');
-    layout.className = 'bh-ipa-layout';
-
-    const groups = [
-      ['mono', 'Nguyên âm đơn (12)'],
-      ['dip', 'Nguyên âm đôi (8)'],
-      ['cons', 'Phụ âm (24)']
-    ];
-    const left = document.createElement('div');
-    left.style.cssText = 'display:flex;flex-direction:column;gap:12px';
+    const layout = document.createElement('div'); layout.className = 'bh-ipa-layout';
+    const groups = [['mono','Nguyên âm đơn (12)'],['dip','Nguyên âm đôi (8)'],['cons','Phụ âm (24)']];
+    const left = document.createElement('div'); left.style.cssText = 'display:flex;flex-direction:column;gap:12px';
     left.innerHTML = groups.map(([g, label]) => `
-      <div class="bh-detail" style="padding:12px">
-        <b>${label}</b>
-        <div class="bh-ipa-grid">
-          ${IPA_ITEMS.filter((x) => x.group === g).map((x) => `
-            <button type="button" class="bh-ipa-tile ${g} ${cur.sym === x.sym ? 'active' : ''}" data-sym="${esc(x.sym)}">
-              <div style="font-size:19px;font-weight:900">${esc(x.sym)}</div>
-              <div class="sub">${esc(x.example)}</div>
-            </button>
-          `).join('')}
-        </div>
-      </div>
-    `).join('');
+      <div class="bh-detail" style="padding:12px"><b>${label}</b><div class="bh-ipa-grid">
+        ${IPA_ITEMS.filter((x) => x.group === g).map((x) => `
+          <button type="button" class="bh-ipa-tile ${g} ${cur.sym === x.sym ? 'active' : ''}" data-sym="${esc(x.sym)}">
+            <div style="font-size:19px;font-weight:900">${esc(x.sym)}</div><div class="sub">${esc(x.example)}</div>
+          </button>`).join('')}
+      </div></div>`).join('');
 
-    const right = document.createElement('div');
-    right.className = 'bh-detail';
+    const right = document.createElement('div'); right.className = 'bh-detail';
     right.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <div>
           <h2 style="margin:0">${esc(cur.title)} <span class="sub">(${esc(cur.sym)})</span></h2>
           <div class="sub">${esc(cur.kind)} · Mẫu: <b>${esc(cur.example)}</b> ${esc(cur.ipa)}</div>
         </div>
-        <button type="button" class="primary" id="bhSayCur">🔊 Nghe lại</button>
+        <div class="mg-pills">
+          <button type="button" class="primary" id="bhSayTone">🎵 Đọc âm</button>
+          <button type="button" class="mini" id="bhSayWord">🔊 Nghe từ</button>
+        </div>
       </div>
       <div class="bh-mouth">
         <div><b>Môi</b><div class="sub">${esc(cur.mouth)}</div></div>
         <div><b>Lưỡi</b><div class="sub">${esc(cur.tongue)}</div></div>
         <div><b>Hơi</b><div class="sub">${esc(cur.breath)}</div></div>
       </div>
-      <div>
-        <b>Nghe trong từ</b>
-        <div class="mg-pills" style="margin-top:6px">
-          ${cur.words.map(([w, m, ipa]) => `
-            <button type="button" class="mini" data-w="${esc(w)}">🔊 <b>${esc(w)}</b> <span class="sub">${esc(ipa)} · ${esc(m)}</span></button>
-          `).join('')}
-        </div>
-      </div>
+      <div><b>Nghe trong từ</b><div class="mg-pills" style="margin-top:6px">
+        ${cur.words.map(([w, m, ipa]) => `<button type="button" class="mini" data-w="${esc(w)}">🔊 <b>${esc(w)}</b> <span class="sub">${esc(ipa)} · ${esc(m)}</span></button>`).join('')}
+      </div></div>
       <div class="sub"><b>Dễ nhầm với:</b> ${esc(cur.confuse)} · <b>Mẹo nhớ:</b> ${esc(cur.tip)}</div>
       ${toastMsg ? `<div class="bh-toast">${esc(toastMsg)}</div>` : ''}
     `;
-
-    layout.append(left, right);
-    shell.replaceChildren(top, layout);
+    layout.append(left, right); shell.replaceChildren(top, layout);
 
     btns.querySelector('#bhBack').onclick = () => { toastMsg = ''; view = 'path'; render(); };
     btns.querySelector('#bhIpaImport').onclick = () => {
       const n = importToVocabDeck('IPA ' + cur.sym, cur.words.map(([w, m, ipa]) => [w, ipa, m]));
-      toastMsg = n ? `Đã nạp ${n} từ mẫu của /${cur.sym}/ vào bộ từ.` : 'Đã có sẵn trong bộ từ.';
-      render();
+      toastMsg = n ? `Đã nạp ${n} từ mẫu của /${cur.sym}/ vào bộ từ.` : 'Đã có sẵn trong bộ từ.'; render();
     };
     left.querySelectorAll('[data-sym]').forEach((b) => {
-      b.onclick = () => {
-        selectedIpa = IPA_ITEMS.find((x) => x.sym === b.dataset.sym) || IPA_ITEMS[0];
-        speakEn(selectedIpa.example);
+      b.onclick = () => { selectedIpa = IPA_ITEMS.find((x) => x.sym === b.dataset.sym) || IPA_ITEMS[0]; playIpaTone(selectedIpa); render(); };
+    });
+    right.querySelector('#bhSayTone').onclick = () => playIpaTone(cur);
+    right.querySelector('#bhSayWord').onclick = () => speakEn(cur.example, 0.9);
+    right.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => speakEn(b.dataset.w); });
+  }
+
+  function renderVisual(shell) {
+    const set = VISUAL_SETS.find((x) => x.id === visualSetId) || VISUAL_SETS[0];
+    const hideLabels = displayMode === 'img';
+    const top = document.createElement('div'); top.className = 'bh-top';
+    top.innerHTML = `<b>🖼️ Học từ vựng qua hình ảnh · ${esc(set.title)}</b>`;
+    const btns = document.createElement('div'); btns.className = 'mg-pills';
+    VISUAL_SETS.forEach((s) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'mini' + (s.id === set.id ? ' active' : ''); b.textContent = s.title.split(' ')[0];
+      b.onclick = () => { visualSetId = s.id; revealedVisual.clear(); listenTarget = null; render(); };
+      btns.appendChild(b);
+    });
+    const toggleLbl = document.createElement('button'); toggleLbl.type = 'button'; toggleLbl.className = 'mini';
+    toggleLbl.textContent = hideLabels ? 'Hiện chữ' : 'Ẩn chữ (tự đoán)';
+    toggleLbl.onclick = () => { displayMode = hideLabels ? 'both' : 'img'; render(); };
+    const challenge = document.createElement('button'); challenge.type = 'button'; challenge.className = 'mini primary'; challenge.textContent = '🎧 Thử thách nghe';
+    challenge.onclick = () => {
+      const pick = set.items[Math.floor(Math.random() * set.items.length)];
+      listenTarget = pick[0]; speakEn(pick[0]); toastMsg = 'Nghe và bấm vào hình đúng!'; render();
+    };
+    const back = document.createElement('button'); back.type = 'button'; back.className = 'mini'; back.textContent = '← Lộ trình';
+    back.onclick = () => { listenTarget = null; toastMsg = ''; view = 'path'; render(); };
+    btns.append(toggleLbl, challenge, back); top.appendChild(btns);
+
+    const grid = document.createElement('div'); grid.className = 'bh-vis-grid';
+    set.items.forEach(([word, ipa, meaning, ico]) => {
+      const show = !hideLabels || revealedVisual.has(word);
+      const item = document.createElement('button'); item.type = 'button';
+      item.className = 'bh-vis-item' + (revealedVisual.has(word) ? ' active' : '');
+      item.innerHTML = `<span class="bh-vis-ico">${ico}</span>${show ? `<b>${esc(word)}</b><span class="sub">${esc(ipa)} · ${esc(meaning)}</span>` : '<span class="sub">Bấm để nghe</span>'}`;
+      item.onclick = () => {
+        speakEn(word); revealedVisual.add(word);
+        if (listenTarget) {
+          toastMsg = listenTarget === word ? `Chuẩn rồi! "${word}" (${meaning}).` : `Chưa đúng, đang nghe "${listenTarget}" — thử lại nhé!`;
+          if (listenTarget === word) listenTarget = null;
+        } else toastMsg = `🔊 ${word} ${ipa} — ${meaning}`;
         render();
       };
+      grid.appendChild(item);
     });
-    right.querySelector('#bhSayCur').onclick = () => speakEn(cur.example);
-    right.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => speakEn(b.dataset.w); });
+
+    shell.replaceChildren(top);
+    if (toastMsg) { const toast = document.createElement('div'); toast.className = 'bh-toast'; toast.textContent = toastMsg; shell.appendChild(toast); }
+    shell.appendChild(grid);
   }
 
   function render() {
     if (!host) return;
     ensureStyle();
-    const shell = document.createElement('div');
-    shell.className = 'bh-wrap';
+    const shell = document.createElement('div'); shell.className = 'bh-wrap';
     if (view === 'ipa') renderIpa(shell);
     else if (view === 'topic') renderTopic(shell);
+    else if (view === 'visual') renderVisual(shell);
     else renderPath(shell);
     host.replaceChildren(shell);
   }
 
   window.BasicsHub = {
-    mount(el) { host = el; view = 'path'; toastMsg = ''; render(); },
+    mount(el) { host = el; view = 'path'; toastMsg = ''; listenTarget = null; render(); },
     unmount() { host = null; }
   };
 })();
