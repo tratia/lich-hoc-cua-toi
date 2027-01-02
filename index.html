@@ -1337,33 +1337,6 @@ document.addEventListener('click', (e) => {
   });
 })();
 </script>
-
-
-  nav.addEventListener('click', (e) => {
-    const btn = e.target?.closest('button');
-    if (!btn) return;
-    const t = btn.textContent || '';
-    if (t.includes('Minigame')) {
-      activeMode = 'minigame';
-      setTimeout(mountGameIfNeeded, 40);
-    } else if (t.includes('Tiến độ SRS')) {
-      activeMode = 'progress';
-      window.CatCatcherGame?.unmount();
-    } else if (t.includes('Tổng quan') || t.includes('Từ vựng')) {
-      activeMode = 'hub';
-      window.CatCatcherGame?.unmount();
-    } else {
-      activeMode = 'hub';
-      window.CatCatcherGame?.unmount();
-    }
-  }, true);
-
-  new MutationObserver(() => {
-    if (activeMode === 'minigame') mountGameIfNeeded();
-  }).observe(view, { childList: true, subtree: true });
-})();
-</script>
-
 <script>
 (() => {
   'use strict';
