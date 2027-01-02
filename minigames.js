@@ -1024,11 +1024,17 @@
       speed: 3,
       sound: true
     };
+    const escapeHtml = (v) => String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 
   const TOWERS = [
   { id: 'cat',   name: 'Mèo thuyền trưởng', skill: 'Bong bóng nước', src: '2image.webp', fallback: '🐱' },
   { id: 'otter', name: 'Rái cá kỹ sư',      skill: 'Tia sao',        src: '3image.webp', fallback: '🦦' },
-  { id: 'frog',  name: 'Ếch pháp sư',       skill: 'Cầu nước',       src: 'image.webp', fallback: '🐸' }
+  { id: 'frog',  name: 'Ếch pháp sư',       skill: 'Cầu nước',       src: '1image.webp', fallback: '🐸' }
 ];
 
     const towerImgs = {};
