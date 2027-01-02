@@ -1001,9 +1001,58 @@
     el._mgBgObs = obs;
   };
 
+  let activeBgObs = null;
+
+  function attachBgButton(root) {
+    if (!root || root.querySelector('#mgBgOpen')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'mgBgOpen';
+    b.className = 'mini';
+    b.textContent = '🎨 Nền luyện';
+    b.onclick = openBgSheet;
+
+    const hudPills = root.querySelector('.mg-hud .mg-pills');
+    const topBar = root.querySelector('.mg-top');
+    if (hudPills) hudPills.prepend(b);
+    else if (topBar) topBar.append(b);
+  }
+
+  function bindKeySoundOnce() {
+    const inp = document.getElementById('mgInput');
+    if (!inp || inp.dataset.ksBound) return;
+    inp.dataset.ksBound = '1';
+    inp.addEventListener('keydown', (e) => {
+      if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
+    });
+  }
+
+  const origMount = window.CatCatcherGame.mount;
+  window.CatCatcherGame.mount = function(el) {
+    origMount(el);
+    attachBgButton(el);
+    applyThemeNow();
+    bindKeySoundOnce();
+
+    if (activeBgObs) activeBgObs.disconnect();
+    activeBgObs = new MutationObserver(() => {
+      attachBgButton(el);
+      applyThemeNow();
+      bindKeySoundOnce();
+    });
+
+    const shell = el.querySelector('.mg-shell') || el;
+    activeBgObs.observe(shell, { childList: true, subtree: true });
+    el._mgBgObs = activeBgObs;
+  };
+
   const origUnmount = window.CatCatcherGame.unmount;
   window.CatCatcherGame.unmount = function() {
     document.querySelector('.mg-shell')?._mgBgObs?.disconnect();
+    if (activeBgObs) {
+      activeBgObs.disconnect();
+      activeBgObs = null;
+    }
     origUnmount();
   };
 })();
