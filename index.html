@@ -1286,9 +1286,9 @@ document.addEventListener('click', (e) => {
   function closeStage() {
     const stage = document.getElementById(STAGE_ID);
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-     ['CatCatcherGame', 'BeachDefenseGame', 'GhostRacingGame', 'WordLinkGame'].forEach((k) => {
-      window[k]?.unmount?.();
-    });
+    ['CatCatcherGame', 'BeachDefenseGame', 'GhostRacingGame', 'WordLinkGame', 'BasicsHub'].forEach((k) => {
+  window[k]?.unmount?.();
+});
 
     if (stage) stage.style.display = 'none';
   }
@@ -1308,6 +1308,7 @@ document.addEventListener('click', (e) => {
       'Thủ thành bãi biển': window.BeachDefenseGame,
       'Đua bóng ma': window.GhostRacingGame,
       'Nối chữ': window.WordLinkGame
+      'Căn bản': window.BasicsHub,
     };
     const mod = gameMap[gameName] || window.CatCatcherGame;
 
