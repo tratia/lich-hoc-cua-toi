@@ -246,13 +246,36 @@
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // Nền trời + mái nhà pastel
+        // Nền trời theo THEMES + chế độ Ban ngày / Ban đêm
+    const theme = THEMES.find((x) => x[0] === bgCfg.bg) || THEMES[0];
     const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#dce8f5');
-    sky.addColorStop(0.68, '#f6eee8');
-    sky.addColorStop(1, '#f4d5d5');
+    sky.addColorStop(0, bgCfg.night ? '#201d34' : theme[3]);
+    sky.addColorStop(1, bgCfg.night ? '#3b335c' : theme[4]);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
+
+    const tick = bgCfg.motion ? performance.now() * 0.02 : 0;
+    if (theme[5] === 'rain') {
+      ctx.strokeStyle = 'rgba(120,150,185,.45)';
+      for (let i = 0; i < 28; i++) {
+        const rx = ((i * 57 + tick * 2) % (w + 60)) - 30;
+        const ry = (i * 41 + tick * 7) % h;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 6, ry + 14);
+        ctx.stroke();
+      }
+    } else if (theme[5] === 'snow' || theme[5] === 'stars') {
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      for (let i = 0; i < 24; i++) {
+        const sx = (i * 73) % w;
+        const sy = theme[5] === 'snow' ? (i * 39 + tick * 2.5) % h : (i * 53) % (h * 0.7);
+        ctx.beginPath();
+        ctx.arc(sx, sy, theme[5] === 'snow' ? 3 : 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
 
     // Mặt trời mềm
     ctx.fillStyle = '#fff3b0';
@@ -703,16 +726,44 @@
     inp.type = 'text';
     inp.autocomplete = 'off';
     inp.placeholder = cfg.mode === 'word_to_meaning' ? 'Gõ nghĩa tiếng Việt…' : 'Gõ từ tiếng Anh…';
-    inp.oninput = () => checkAnswer(inp.value);
+        let clearErrTimer = 0;
+    inp.oninput = () => {
+      clearTimeout(clearErrTimer);
+      const val = inp.value;
+      const q = norm(val);
+      if (!q) { inp.style.borderColor = ''; return; }
+      checkAnswer(val);
+      if (!inp.value) { inp.style.borderColor = ''; return; }
+      const hasPrefix = state?.bubbles?.some((b) => norm(b.answer).startsWith(q));
+      if (!hasPrefix) {
+        inp.style.borderColor = 'var(--warn)';
+        clearErrTimer = setTimeout(() => {
+          if (inp.value === val) { inp.value = ''; inp.style.borderColor = ''; }
+        }, 280);
+      } else {
+        inp.style.borderColor = '';
+      }
+    };
     inp.onkeydown = (e) => {
-      if (e.key === 'Escape') { state.paused = !state.paused; render(); }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (inp.value) { inp.value = ''; inp.style.borderColor = ''; }
+        else { state.paused = !state.paused; render(); }
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        checkAnswer(inp.value);
+        inp.value = '';
+        inp.style.borderColor = '';
+      }
       if (e.key === 'Tab' && state?.bubbles?.[0]) {
         e.preventDefault();
         const b = state.bubbles[0];
-        const nextIdx = b.chars.findIndex((_, i) => !b.revealed.has(i));
+        const nextIdx = b.chars.findIndex((_, i) => !b.revealed.has(i) && b.chars[i] !== ' ');
         if (nextIdx >= 0) b.revealed.add(nextIdx);
       }
     };
+
     bar.appendChild(inp);
     stage.appendChild(bar);
 
@@ -914,24 +965,47 @@
     }
   }
 
+   function attachBgButton(root) {
+    if (!root || root.querySelector('#mgBgOpen')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'mgBgOpen';
+    b.className = 'mini';
+    b.textContent = '🎨 Nền luyện';
+    b.onclick = openBgSheet;
+
+    const hudPills = root.querySelector('.mg-hud .mg-pills');
+    const topBar = root.querySelector('.mg-top');
+    if (hudPills) hudPills.prepend(b);
+    else if (topBar) topBar.append(b);
+  }
+
   const origMount = window.CatCatcherGame.mount;
   window.CatCatcherGame.mount = function(el) {
     origMount(el);
-    const hud = el.querySelector('.mg-hud .mg-pills');
-    if (hud && !hud.querySelector('#mgBgOpen')) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.id = 'mgBgOpen'; b.className = 'mini'; b.textContent = '🎨 Nền luyện';
-      b.onclick = openBgSheet;
-      hud.prepend(b);
-    }
+    attachBgButton(el);
     applyThemeNow();
-    const inp = document.getElementById('mgInput');
-    if (inp && !inp.dataset.ksBound) {
-      inp.dataset.ksBound = '1';
-      inp.addEventListener('keydown', (e) => {
-        if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
-      });
-    }
+
+    const obs = new MutationObserver(() => {
+      attachBgButton(el);
+      applyThemeNow();
+      const inp = document.getElementById('mgInput');
+      if (inp && !inp.dataset.ksBound) {
+        inp.dataset.ksBound = '1';
+        inp.addEventListener('keydown', (e) => {
+          if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
+        });
+      }
+    });
+    obs.observe(el, { childList: true, subtree: true });
+    el._mgBgObs = obs;
   };
 
+  const origUnmount = window.CatCatcherGame.unmount;
+  window.CatCatcherGame.unmount = function() {
+    document.querySelector('.mg-shell')?._mgBgObs?.disconnect();
+    origUnmount();
+  };
+
+})();
 })();
