@@ -1285,7 +1285,10 @@ document.addEventListener('click', (e) => {
   function closeStage() {
     const stage = document.getElementById(STAGE_ID);
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-    window.CatCatcherGame?.unmount?.();
+     ['CatCatcherGame', 'BeachDefenseGame', 'GhostRacingGame', 'WordLinkGame'].forEach((k) => {
+      window[k]?.unmount?.();
+    });
+
     if (stage) stage.style.display = 'none';
   }
 
@@ -1299,8 +1302,16 @@ document.addEventListener('click', (e) => {
     stage.style.display = 'flex';
     body.replaceChildren();
 
-    if (window.CatCatcherGame?.mount) {
-      window.CatCatcherGame.mount(body);
+    const gameMap = {
+      'Mèo bắt chữ': window.CatCatcherGame,
+      'Thủ thành bãi biển': window.BeachDefenseGame,
+      'Đua bóng ma': window.GhostRacingGame,
+      'Nối chữ': window.WordLinkGame
+    };
+    const mod = gameMap[gameName] || window.CatCatcherGame;
+
+    if (mod?.mount) {
+      mod.mount(body);
       const canvas = body.querySelector('#mgCanvas');
       if (canvas) {
         canvas.style.height = 'calc(100vh - 210px)';
@@ -1309,6 +1320,7 @@ document.addEventListener('click', (e) => {
     } else {
       body.innerHTML = '<div class="card">Chưa tải được <code>minigames.js</code>. Kiểm tra lại đường dẫn file.</div>';
     }
+
   }
 
   document.addEventListener('click', (e) => {
