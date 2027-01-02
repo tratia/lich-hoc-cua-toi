@@ -249,55 +249,100 @@ export function formatTimeEn(h24, min) {
   return m < 30 ? `${m} minutes past ${cur}` : `${60 - m} minutes to ${nxt}`;
 }
 
+export function formatTimeDigitalEn(h24, min) {
+  const m = ((min % 60) + 60) % 60;
+  const h12 = h24 % 12 || 12;
+  const ampm = h24 >= 12 ? "PM" : "AM";
+  const hrWord = TIME_WORDS[h12];
+  if (m === 0) return `${hrWord} hundred (${ampm})`;
+  const minWord = m < 10 ? `oh ${TIME_WORDS[m]}` : String(m);
+  return `${hrWord} ${minWord} ${ampm}`;
+}
+
 export function mountClockBox(el) {
   if (!el) return;
-  let h = 10, m = 15, drag = null;
+  let h = 10, m = 15, drag = null, mode = "both";
   el.innerHTML = `
-    <div style="display:grid;grid-template-columns:190px 1fr;gap:14px;align-items:center;padding:12px;border:1px solid #b7d7c8;border-radius:14px;background:#f7fbf9;margin-bottom:12px;">
-      <svg data-svg viewBox="-105 -105 210 210" width="176" height="176" style="touch-action:none;user-select:none;">
-        <circle r="96" fill="#fff" stroke="#2d6a4f" stroke-width="3"/>
+    <div style="display:grid;grid-template-columns:196px 1fr;gap:14px;align-items:center;padding:14px;border:1.5px solid var(--line,#4a3560);border-radius:20px;background:linear-gradient(135deg,var(--toan,#ffd3e0) 0%,var(--card,#fff) 58%,var(--hsa,#eadcff) 100%);box-shadow:var(--shadow-soft,0 6px 20px rgba(74,53,96,.08));margin-bottom:12px;">
+      <svg data-svg viewBox="-105 -105 210 210" width="180" height="180" style="touch-action:none;user-select:none;filter:drop-shadow(0 6px 12px rgba(74,53,96,.12));">
+        <circle r="97" fill="#fffdf9" stroke="#4a3560" stroke-width="3.5"/>
+        <circle r="89" fill="none" stroke="#ff9ec4" stroke-width="2" stroke-dasharray="4 6"/>
         <g data-ticks></g>
-        <line data-h x1="0" y1="0" x2="0" y2="-50" stroke="#1b4332" stroke-width="6" stroke-linecap="round" style="cursor:grab"/>
-        <line data-m x1="0" y1="0" x2="0" y2="-78" stroke="#40916c" stroke-width="4" stroke-linecap="round" style="cursor:grab"/>
-        <circle r="6" fill="#1b4332"/>
+        <line data-h x1="0" y1="0" x2="0" y2="-48" stroke="#4a3560" stroke-width="6.5" stroke-linecap="round" style="cursor:grab"/>
+        <line data-m x1="0" y1="0" x2="0" y2="-76" stroke="#ff6fa8" stroke-width="4.2" stroke-linecap="round" style="cursor:grab"/>
+        <circle r="8" fill="#ff9ec4" stroke="#4a3560" stroke-width="2.5"/>
+        <text x="0" y="-60" text-anchor="middle" font-size="11" font-weight="800" fill="#4a3560">🐰</text>
       </svg>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <div style="font-size:12px;font-weight:700;color:#2d6a4f;">ĐỒNG HỒ TỰ CHỈNH & ĐỌC GIỜ (Kéo kim hoặc bấm)</div>
-        <div data-dig style="font-size:26px;font-weight:700;color:#1b4332;"></div>
-        <div data-en style="font-size:15px;font-weight:600;color:#0f766e;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12px;font-weight:800;color:#4a3560;">🐰 ĐỒNG HỒ CUTE · KÉO KIM HOẶC CHỈNH GIỜ</span>
+          <div style="display:flex;gap:4px;">
+            <button type="button" data-mode="both" class="mini">2 kiểu</button>
+            <button type="button" data-mode="formal" class="mini">Past/To</button>
+            <button type="button" data-mode="digital" class="mini">Số/AM-PM</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span data-dig style="font-size:28px;font-weight:800;color:#4a3560;background:#fff;border:1.5px solid #4a3560;border-radius:14px;padding:2px 12px;"></span>
+          <button type="button" data-ampm class="mini" style="background:#ffe3ef;">AM</button>
+          <input type="time" data-time style="width:auto;min-height:36px;padding:4px 8px;border-radius:12px;">
+        </div>
+        <div data-read-formal style="font-size:14px;font-weight:800;color:#8a2be2;background:#ffffffcc;border-radius:12px;padding:6px 10px;"></div>
+        <div data-read-digital style="font-size:14px;font-weight:800;color:#0f766e;background:#ffffffcc;border-radius:12px;padding:6px 10px;"></div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
           <button type="button" data-step="-5">-5 phút</button>
           <button type="button" data-step="5">+5 phút</button>
-          <button type="button" data-rand>Giờ ngẫu nhiên</button>
-          <button type="button" data-say>Đọc giờ</button>
+          <button type="button" data-rand>🎲 Ngẫu nhiên</button>
+          <button type="button" data-say="formal">🔊 Đọc Past/To</button>
+          <button type="button" data-say="digital">🔊 Đọc kiểu số</button>
         </div>
       </div>
     </div>`;
+
   const svg = el.querySelector("[data-svg]");
   const ticks = el.querySelector("[data-ticks]");
   const hLine = el.querySelector("[data-h]");
   const mLine = el.querySelector("[data-m]");
   const dig = el.querySelector("[data-dig]");
-  const enEl = el.querySelector("[data-en]");
+  const ampmBtn = el.querySelector("[data-ampm]");
+  const timeInput = el.querySelector("[data-time]");
+  const formalEl = el.querySelector("[data-read-formal]");
+  const digitalEl = el.querySelector("[data-read-digital]");
 
   for (let i = 0; i < 60; i++) {
     const a = (i * 6 * Math.PI) / 180;
-    const r1 = i % 5 === 0 ? 80 : 88;
+    const isHour = i % 5 === 0;
+    const r1 = isHour ? 79 : 88;
     const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
     l.setAttribute("x1", (Math.sin(a) * r1).toFixed(1));
     l.setAttribute("y1", (-Math.cos(a) * r1).toFixed(1));
     l.setAttribute("x2", (Math.sin(a) * 94).toFixed(1));
     l.setAttribute("y2", (-Math.cos(a) * 94).toFixed(1));
-    l.setAttribute("stroke", "#2d6a4f");
-    l.setAttribute("stroke-width", i % 5 === 0 ? "2.4" : "1");
+    l.setAttribute("stroke", isHour ? "#4a3560" : "#ff9ec4");
+    l.setAttribute("stroke-width", isHour ? "2.6" : "1.2");
     ticks.appendChild(l);
   }
+
   const sync = () => {
     hLine.setAttribute("transform", `rotate(${((h % 12) + m / 60) * 30})`);
     mLine.setAttribute("transform", `rotate(${m * 6})`);
-    dig.textContent = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-    enEl.textContent = formatTimeEn(h, m);
+    const hh = String(h).padStart(2, "0");
+    const mm = String(m).padStart(2, "0");
+    dig.textContent = `${hh}:${mm}`;
+    ampmBtn.textContent = h >= 12 ? "PM" : "AM";
+    timeInput.value = `${hh}:${mm}`;
+
+    const formalTxt = formatTimeEn(h, m);
+    const digitalTxt = formatTimeDigitalEn(h, m);
+    formalEl.textContent = `Kiểu 1 (Past / To): ${formalTxt}`;
+    digitalEl.textContent = `Kiểu 2 (Giờ & phút): ${digitalTxt}`;
+    formalEl.style.display = mode === "digital" ? "none" : "block";
+    digitalEl.style.display = mode === "formal" ? "none" : "block";
+    el.querySelectorAll("[data-mode]").forEach((b) => {
+      b.style.background = b.dataset.mode === mode ? "#ff9ec4" : "#fff";
+    });
   };
+
   const angle = (e) => {
     const r = svg.getBoundingClientRect();
     const deg = (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI + 90;
@@ -313,14 +358,26 @@ export function mountClockBox(el) {
     sync();
   });
   svg.addEventListener("pointerup", () => { drag = null; });
+
+  ampmBtn.onclick = () => { h = (h + 12) % 24; sync(); };
+  timeInput.onchange = () => {
+    if (!/^\d{2}:\d{2}$/.test(timeInput.value)) return;
+    h = Number(timeInput.value.slice(0, 2));
+    m = Number(timeInput.value.slice(3, 5));
+    sync();
+  };
+  el.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => { mode = b.dataset.mode; sync(); }));
   el.querySelectorAll("[data-step]").forEach((b) => (b.onclick = () => {
     const t = (h * 60 + m + Number(b.dataset.step) + 1440) % 1440;
     h = Math.floor(t / 60); m = t % 60; sync();
   }));
   el.querySelector("[data-rand]").onclick = () => { h = Math.floor(Math.random() * 24); m = Math.floor(Math.random() * 12) * 5; sync(); };
-  el.querySelector("[data-say]").onclick = () => speakEn(formatTimeEn(h, m));
+  el.querySelectorAll("[data-say]").forEach((b) => (b.onclick = () => {
+    speakEn(b.dataset.say === "digital" ? formatTimeDigitalEn(h, m) : formatTimeEn(h, m));
+  }));
   sync();
 }
+
 
 export function mountWorldMapBox(el, onPick) {
   if (!el) return;
