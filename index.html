@@ -1220,25 +1220,124 @@ document.addEventListener('click', (e) => {
   if (e.target?.closest('#openVocabBtn') && typeof goTo === 'function') goTo('vocab');
 });
 </script>
-  <script>
+<script>
 (() => {
   'use strict';
-  const view = document.getElementById('view');
-  const nav = document.getElementById('nav');
-  if (!view || !nav) return;
 
-  let activeMode = 'hub'; // 'hub' | 'progress' | 'minigame'
+  const STAGE_ID = 'mgFullscreenStage';
 
-  function mountGameIfNeeded() {
-    const isVocab = (typeof page !== 'undefined' && page === 'vocab') || location.hash === '#vocab';
-    if (!isVocab || activeMode !== 'minigame') {
-      window.CatCatcherGame?.unmount();
-      return;
-    }
-    if (window.CatCatcherGame && !view.querySelector('.mg-shell')) {
-      window.CatCatcherGame.mount(view);
+  function ensureStage() {
+    let stage = document.getElementById(STAGE_ID);
+    if (stage) return stage;
+
+    stage = document.createElement('div');
+    stage.id = STAGE_ID;
+    stage.style.cssText = [
+      'position:fixed',
+      'inset:0',
+      'z-index:9999',
+      'display:none',
+      'flex-direction:column',
+      'background:var(--bg, #f7f4ee)',
+      'padding:14px',
+      'gap:12px',
+      'overflow:auto'
+    ].join(';');
+
+    const top = document.createElement('div');
+    top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap';
+
+    const title = document.createElement('div');
+    title.id = 'mgFsTitle';
+    title.style.cssText = 'font-weight:800;font-size:16px';
+    title.textContent = 'Khu vực Minigame';
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:8px;align-items:center';
+
+    const fsBtn = document.createElement('button');
+    fsBtn.type = 'button';
+    fsBtn.className = 'mini';
+    fsBtn.textContent = '⛶ Toàn màn hình';
+    fsBtn.onclick = () => {
+      if (!document.fullscreenElement) stage.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    };
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'mini';
+    closeBtn.textContent = '✕ Đóng';
+    closeBtn.onclick = closeStage;
+
+    actions.append(fsBtn, closeBtn);
+    top.append(title, actions);
+
+    const body = document.createElement('div');
+    body.id = 'mgFsBody';
+    body.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column';
+
+    stage.append(top, body);
+    document.body.appendChild(stage);
+    return stage;
+  }
+
+  function closeStage() {
+    const stage = document.getElementById(STAGE_ID);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    window.CatCatcherGame?.unmount?.();
+    if (stage) stage.style.display = 'none';
+  }
+
+  function openGame(gameName) {
+    const stage = ensureStage();
+    const body = document.getElementById('mgFsBody');
+    const title = document.getElementById('mgFsTitle');
+    if (!body || !title) return;
+
+    title.textContent = `🎮 ${gameName}`;
+    stage.style.display = 'flex';
+    body.replaceChildren();
+
+    if (window.CatCatcherGame?.mount) {
+      window.CatCatcherGame.mount(body);
+      const canvas = body.querySelector('#mgCanvas');
+      if (canvas) {
+        canvas.style.height = 'calc(100vh - 210px)';
+        canvas.style.minHeight = '380px';
+      }
+    } else {
+      body.innerHTML = '<div class="card">Chưa tải được <code>minigames.js</code>. Kiểm tra lại đường dẫn file.</div>';
     }
   }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target?.closest('button');
+    if (!btn || btn.closest('#' + STAGE_ID)) return;
+
+    const card = btn.closest('.card, .tile, [class*="game"], [class*="mg-"], section, article, div');
+    const cardText = card?.textContent || '';
+    const matchedGame = ['Thủ thành bãi biển', 'Đua bóng ma', 'Mèo bắt chữ', 'Nối chữ']
+      .find((name) => cardText.includes(name));
+
+    if (!matchedGame) return;
+    const label = (btn.textContent || '').trim();
+    if (label.includes('Chơi')) {
+      e.preventDefault();
+      e.stopPropagation();
+      openGame(matchedGame);
+    }
+  }, true);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const stage = document.getElementById(STAGE_ID);
+      if (stage && stage.style.display !== 'none') closeStage();
+    }
+  });
+})();
+</script>
+
 
   nav.addEventListener('click', (e) => {
     const btn = e.target?.closest('button');
