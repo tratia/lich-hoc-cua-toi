@@ -481,3 +481,8 @@ export async function mountVocabRoadmap(root) {
 }
 
 window.BasicsRoadmap = { BOOK_TOPICS, mountClockBox, mountWorldMapBox, mountVocabRoadmap, speakEn };
+
+window.BasicsHub = {
+  mount: (el) => mountVocabRoadmap(el),
+  unmount: () => {}
+};
