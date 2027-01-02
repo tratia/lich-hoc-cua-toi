@@ -1322,5 +1322,425 @@ document.addEventListener('click', (e) => {
   rebuildNav();
 })();
 </script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const VOCAB_KEY = 'lichhoc-vocab-v1';
+  const DAYS_VN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+  const st = document.createElement('style');
+  st.id = 'ui-v2-vocab-hub-css';
+  st.textContent = `
+    .vh-wrap{display:flex;flex-direction:column;gap:14px}
+    .vh-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:12px 14px;box-shadow:var(--shadow-soft)}
+    .vh-stat b{display:block;font:800 20px var(--fd)}
+    .vh-stat span{font-size:12px;color:var(--soft);font-weight:700}
+    .vh-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;align-items:start}
+    @media (max-width:860px){.vh-grid{grid-template-columns:minmax(0,1fr)}}
+    .vh-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:124px;padding-top:10px}
+    .vh-col{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+    .vh-bar{width:100%;min-height:8px;background:var(--accent);border:1.5px solid var(--line);border-radius:10px 10px 4px 4px;transition:height .25s ease}
+    .vh-bar-num{font-size:12px;font-weight:800}
+    .vh-bar-lbl{font-size:11px;color:var(--soft);font-weight:700}
+    .vh-hero-game{background:linear-gradient(135deg,var(--toan),var(--li));border:1.5px solid var(--line);border-radius:22px;padding:18px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;box-shadow:var(--shadow-soft)}
+    .vh-games{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+    .vh-game-card{background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow-soft)}
+    .vh-table-wrap{overflow-x:auto}
+    .vh-table{width:100%;border-collapse:collapse;font-size:13px}
+    .vh-table th,.vh-table td{padding:9px 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 22%,transparent);text-align:left;vertical-align:top}
+    .vh-table th{font-size:12px;color:var(--soft)}
+    .vh-pill{display:inline-block;padding:2px 9px;border-radius:999px;border:1.5px solid var(--line);font-size:11px;font-weight:800;background:var(--khac)}
+    .vh-arena{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow-soft)}
+    .vh-target{font:800 26px var(--fd)}
+    .vh-chips{display:flex;flex-wrap:wrap;gap:8px}
+  `;
+  document.head.appendChild(st);
+
+  function loadVocabStore(){
+    try{
+      const raw = JSON.parse(localStorage.getItem(VOCAB_KEY) || 'null');
+      return {
+        updatedAt: raw?.updatedAt || 0,
+        decks: Array.isArray(raw?.decks) ? raw.decks : []
+      };
+    }catch(e){
+      return { updatedAt: 0, decks: [] };
+    }
+  }
+
+  function saveVocabStore(store){
+    store.updatedAt = Date.now();
+    try{ localStorage.setItem(VOCAB_KEY, JSON.stringify(store)); }catch(e){}
+    if (typeof window.onVocabSave === 'function') window.onVocabSave(store);
+    window.dispatchEvent(new StorageEvent('storage', { key: VOCAB_KEY }));
+  }
+
+  function flattenCards(store){
+    const now = Date.now();
+    const out = [];
+    for(const d of store.decks){
+      for(const c of (d.cards || [])){
+        const reps = Number(c.srs?.reps ?? c.reps ?? 0);
+        const ease = Number(c.srs?.ease ?? c.ease ?? 2.5);
+        const interval = Number(c.srs?.interval ?? c.interval ?? 0);
+        const due = Number(c.srs?.due ?? c.due ?? 0);
+        let bucket = 'learning';
+        if (reps >= 4 && interval >= 14) bucket = 'strong';
+        else if (reps >= 2 && ease >= 2.2) bucket = 'familiar';
+        else if (reps >= 1 && ease < 2.1) bucket = 'weak';
+        out.push({
+          deckId: d.id,
+          deckName: d.name || 'Bộ từ',
+          card: c,
+          word: c.word || c.term || c.front || '',
+          ipa: c.ipa || c.phonetic || '',
+          pos: c.pos || '',
+          meaning: c.meaning || c.def || c.back || '',
+          example: c.example || c.ex || '',
+          bucket,
+          due,
+          isDue: !due || due <= now
+        });
+      }
+    }
+    return out;
+  }
+
+  function speakWord(text){
+    if (!text || !('speechSynthesis' in window)) return;
+    try{
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US';
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+
+  let filterBucket = 'all';
+  let searchQuery = '';
+  let gameMode = null; // null | 'defense' | 'race' | 'chain'
+  let gameState = null;
+
+  function rateCard(item, quality){
+    const store = loadVocabStore();
+    const deck = store.decks.find(d => d.id === item.deckId);
+    const card = deck?.cards?.find(c => c === item.card || (c.word && c.word === item.word));
+    if (!card) return;
+    const srs = Object.assign({ reps: 0, interval: 0, ease: 2.5, due: 0 }, card.srs || {});
+    if (quality <= 1){
+      srs.reps = 0;
+      srs.interval = 0;
+      srs.ease = Math.max(1.3, srs.ease - 0.2);
+      srs.due = Date.now() + 10 * 60 * 1000;
+    } else {
+      srs.reps += 1;
+      const mult = quality === 2 ? 0.8 : quality === 3 ? 1.8 : 2.6;
+      srs.interval = srs.reps === 1 ? (quality >= 4 ? 4 : 1) : Math.max(1, Math.round((srs.interval || 1) * mult));
+      srs.ease = Math.max(1.3, +(srs.ease + (quality - 3) * 0.12).toFixed(2));
+      srs.due = Date.now() + srs.interval * 864e5;
+    }
+    card.srs = srs;
+    saveVocabStore(store);
+    if (typeof render === 'function') render();
+  }
+
+  function renderProgressView(store){
+    const all = flattenCards(store);
+    const counts = {
+      learning: all.filter(x => x.bucket === 'learning').length,
+      weak:     all.filter(x => x.bucket === 'weak').length,
+      familiar: all.filter(x => x.bucket === 'familiar').length,
+      strong:   all.filter(x => x.bucket === 'strong').length
+    };
+    const total = all.length;
+    const pct = total ? Math.round((counts.strong / total) * 100) : 0;
+    const dueList = all.filter(x => x.isDue);
+    const current = dueList[0] || all[0] || null;
+
+    // Lịch ôn 7 ngày tới
+    const dayStart = new Date();
+    dayStart.setHours(0, 0, 0, 0);
+    const buckets7 = Array.from({ length: 7 }, (_, i) => {
+      const a = dayStart.getTime() + i * 864e5;
+      const b = a + 864e5;
+      const count = all.filter(x => (i === 0 ? x.isDue : (x.due >= a && x.due < b))).length;
+      const lbl = i === 0 ? 'Hôm nay' : DAYS_VN[new Date(a).getDay()];
+      return { count, lbl };
+    });
+    const maxBar = Math.max(1, ...buckets7.map(x => x.count));
+
+    const wrap = document.createElement('div');
+    wrap.className = 'vh-wrap';
+
+    // 1. Dải tổng tiến độ
+    const strip = document.createElement('div');
+    strip.className = 'vh-strip';
+    [
+      [`${pct}%`, `Tổng tiến độ (${counts.strong}/${total} thuộc)`],
+      [counts.learning, 'LEARNING'],
+      [counts.weak, 'WEAK'],
+      [counts.familiar, 'FAMILIAR'],
+      [counts.strong, 'STRONG']
+    ].forEach(([val, lbl]) => {
+      const d = document.createElement('div');
+      d.className = 'vh-stat';
+      d.innerHTML = `<b>${val}</b><span>${lbl}</span>`;
+      strip.appendChild(d);
+    });
+    wrap.appendChild(strip);
+
+    // 2. Grid 2 cột: Hôm nay cần ôn + Lịch ôn 7 ngày
+    const grid = document.createElement('div');
+    grid.className = 'vh-grid';
+
+    const leftBox = document.createElement('section');
+    leftBox.className = 'box';
+    const lHead = document.createElement('div');
+    lHead.className = 'bar';
+    lHead.innerHTML = `<h2 class="grow">⏱️ Hôm nay cần ôn · ${dueList.length} từ</h2>`;
+    const btnHub = document.createElement('button');
+    btnHub.type = 'button';
+    btnHub.className = 'mini';
+    btnHub.textContent = '← Tổng quan';
+    btnHub.onclick = () => window.setVocabSubTab('hub');
+    lHead.appendChild(btnHub);
+    leftBox.appendChild(lHead);
+
+    if (current){
+      const wordRow = document.createElement('div');
+      wordRow.className = 'bar';
+      wordRow.innerHTML = `<span class="vh-target">${current.word}</span><span class="sub">${current.ipa}</span>`;
+      const spk = document.createElement('button');
+      spk.type = 'button';
+      spk.className = 'mini';
+      spk.textContent = '🔊 Nghe';
+      spk.onclick = () => speakWord(current.word);
+      wordRow.appendChild(spk);
+      leftBox.appendChild(wordRow);
+
+      const def = document.createElement('div');
+      def.innerHTML = `<span class="vh-pill">${current.pos || 'VOCAB'}</span> <b>${current.meaning}</b>${current.example ? `<div class="sub" style="margin-top:4px">${current.example}</div>` : ''}`;
+      leftBox.appendChild(def);
+
+      const rateRow = document.createElement('div');
+      rateRow.className = 'vh-chips';
+      [['Khó nhớ',1],['Gần đúng',2],['Bình thường',3],['Dễ nhớ',4],['Rất dễ',5]].forEach(([label, q]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = q >= 4 ? 'primary' : '';
+        b.textContent = label;
+        b.onclick = () => rateCard(current, q);
+        rateRow.appendChild(b);
+      });
+      leftBox.appendChild(rateRow);
+    } else {
+      leftBox.appendChild(Object.assign(document.createElement('div'), {
+        className: 'sub',
+        textContent: 'Chưa có thẻ từ nào trong lichhoc-vocab-v1. Hãy nhập từ ở tab Tổng quan.'
+      }));
+    }
+
+    const rightBox = document.createElement('section');
+    rightBox.className = 'box';
+    rightBox.innerHTML = `<h2>📊 Lịch ôn 7 ngày</h2>`;
+    const bars = document.createElement('div');
+    bars.className = 'vh-bars';
+    buckets7.forEach(b => {
+      const col = document.createElement('div');
+      col.className = 'vh-col';
+      const h = Math.max(8, Math.round((b.count / maxBar) * 82));
+      col.innerHTML = `<span class="vh-bar-num">${b.count}</span><div class="vh-bar" style="height:${h}px"></div><span class="vh-bar-lbl">${b.lbl}</span>`;
+      bars.appendChild(col);
+    });
+    rightBox.appendChild(bars);
+
+    grid.append(leftBox, rightBox);
+    wrap.appendChild(grid);
+
+    // 3. Bảng Từ đã học + lọc + tìm kiếm
+    const listBox = document.createElement('section');
+    listBox.className = 'box';
+    const fBar = document.createElement('div');
+    fBar.className = 'bar';
+    fBar.innerHTML = `<h2 class="grow">📖 Từ đã học</h2>`;
+    [['all','Tất cả'],['learning','Learning'],['weak','Weak'],['familiar','Familiar'],['strong','Strong']].forEach(([k, lbl]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mini' + (filterBucket === k ? ' primary' : '');
+      b.textContent = lbl;
+      b.onclick = () => { filterBucket = k; render(); };
+      fBar.appendChild(b);
+    });
+    const inp = document.createElement('input');
+    inp.type = 'search';
+    inp.placeholder = 'Tìm từ hoặc nghĩa…';
+    inp.value = searchQuery;
+    inp.style.maxWidth = '220px';
+    inp.oninput = e => { searchQuery = e.target.value.trim().toLowerCase(); render(); };
+    fBar.appendChild(inp);
+    listBox.appendChild(fBar);
+
+    const rows = all.filter(x => {
+      if (filterBucket !== 'all' && x.bucket !== filterBucket) return false;
+      if (!searchQuery) return true;
+      return (x.word + ' ' + x.meaning + ' ' + x.deckName).toLowerCase().includes(searchQuery);
+    });
+
+    const tWrap = document.createElement('div');
+    tWrap.className = 'vh-table-wrap';
+    const tbl = document.createElement('table');
+    tbl.className = 'vh-table';
+    tbl.innerHTML = `<thead><tr><th>Từ vựng</th><th>Nghĩa</th><th>Ví dụ</th><th>Mức nhớ</th><th></th></tr></thead><tbody></tbody>`;
+    const tb = tbl.querySelector('tbody');
+    rows.slice(0, 80).forEach(r => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><b>${r.word}</b> <span class="tag">${r.deckName}</span><div class="sub">${r.ipa}</div></td><td>${r.meaning}</td><td class="sub">${r.example || '—'}</td><td><span class="vh-pill">${r.bucket.toUpperCase()}</span></td><td></td>`;
+      const spk = document.createElement('button');
+      spk.type = 'button';
+      spk.className = 'mini';
+      spk.textContent = '🔊';
+      spk.onclick = () => speakWord(r.word);
+      tr.lastChild.appendChild(spk);
+      tb.appendChild(tr);
+    });
+    if (!rows.length){
+      tb.innerHTML = `<tr><td colspan="5" class="sub">Không có từ nào khớp bộ lọc.</td></tr>`;
+    }
+    tWrap.appendChild(tbl);
+    listBox.appendChild(tWrap);
+    wrap.appendChild(listBox);
+
+    return wrap;
+  }
+
+  function startGame(mode, pool){
+    gameMode = mode;
+    const sample = pool.filter(x => x.word && x.meaning);
+    const target = sample[Math.floor(Math.random() * sample.length)] || { word: 'album', meaning: 'album nhạc' };
+    const options = [target.meaning];
+    const others = sample.filter(x => x.meaning !== target.meaning).sort(() => Math.random() - 0.5);
+    for (const o of others){
+      if (options.length >= 4) break;
+      options.push(o.meaning);
+    }
+    options.sort(() => Math.random() - 0.5);
+    gameState = {
+      score: (gameState?.score || 0),
+      streak: (gameState?.streak || 0),
+      target,
+      options,
+      feedback: ''
+    };
+    render();
+  }
+
+  function renderMinigameView(store){
+    const pool = flattenCards(store);
+    const duePool = pool.filter(x => x.isDue);
+    const activePool = duePool.length ? duePool : pool;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'vh-wrap';
+
+    const hero = document.createElement('section');
+    hero.className = 'vh-hero-game';
+    hero.innerHTML = `<div><span class="vh-pill">Dùng chung bộ từ: ${duePool.length ? `Đến hạn (${duePool.length})` : `Tất cả (${pool.length})`}</span><h2 style="margin-top:8px">🏰 Thủ thành bãi biển</h2><p class="sub" style="margin:4px 0 0">Nghe/nhìn từ tiếng Anh, chọn đúng nghĩa trước khi hết lượt để bảo vệ bờ thành.</p></div>`;
+    const playHero = document.createElement('button');
+    playHero.type = 'button';
+    playHero.className = 'primary';
+    playHero.textContent = '▶ Chơi ngay';
+    playHero.onclick = () => startGame('defense', activePool);
+    hero.appendChild(playHero);
+    wrap.appendChild(hero);
+
+    const games = document.createElement('div');
+    games.className = 'vh-games';
+    [
+      ['race', '🏎️ Đua bóng ma', 'Ghép nghĩa nhanh để tăng chuỗi streak.'],
+      ['chain', '🐱 Mèo bắt chữ', 'Nhận diện từ vựng đang đến hạn ôn.'],
+      ['defense', '🔗 Nối từ', 'Luyện phản xạ nghĩa từ bộ từ cá nhân.']
+    ].forEach(([mode, title, desc]) => {
+      const card = document.createElement('div');
+      card.className = 'vh-game-card';
+      card.innerHTML = `<b>${title}</b><span class="sub">${desc}</span>`;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = '▶ Chơi';
+      b.onclick = () => startGame(mode, activePool);
+      card.appendChild(b);
+      games.appendChild(card);
+    });
+    wrap.appendChild(games);
+
+    if (gameMode && gameState){
+      const arena = document.createElement('section');
+      arena.className = 'vh-arena';
+      const top = document.createElement('div');
+      top.className = 'bar';
+      top.innerHTML = `<b class="grow">Điểm: ${gameState.score} · Chuỗi: ${gameState.streak}</b>`;
+      const exitBtn = document.createElement('button');
+      exitBtn.type = 'button';
+      exitBtn.className = 'mini';
+      exitBtn.textContent = 'Thoát game';
+      exitBtn.onclick = () => { gameMode = null; gameState = null; render(); };
+      top.appendChild(exitBtn);
+      arena.appendChild(top);
+
+      const qRow = document.createElement('div');
+      qRow.className = 'bar';
+      qRow.innerHTML = `<span class="vh-target">${gameState.target.word}</span><span class="sub">${gameState.target.ipa || ''}</span>`;
+      const spk = document.createElement('button');
+      spk.type = 'button';
+      spk.className = 'mini';
+      spk.textContent = '🔊 Nghe';
+      spk.onclick = () => speakWord(gameState.target.word);
+      qRow.appendChild(spk);
+      arena.appendChild(qRow);
+
+      const opts = document.createElement('div');
+      opts.className = 'vh-games';
+      gameState.options.forEach(opt => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = opt;
+        b.onclick = () => {
+          if (opt === gameState.target.meaning){
+            gameState.score += 10;
+            gameState.streak += 1;
+            if (typeof toast === 'function') toast('✨ Chuẩn luôn! +10 điểm');
+          } else {
+            gameState.streak = 0;
+            if (typeof toast === 'function') toast('Đáp án đúng: ' + gameState.target.meaning);
+          }
+          startGame(gameMode, activePool);
+        };
+        opts.appendChild(b);
+      });
+      arena.appendChild(opts);
+      wrap.appendChild(arena);
+    }
+
+    return wrap;
+  }
+
+  // Bọc render() lần nữa để can thiệp khi page === 'vocab' và vocabSubTab !== 'hub'
+  const currentRender = window.render;
+  if (typeof currentRender === 'function'){
+    window.render = function(...args){
+      const res = currentRender.apply(this, args);
+      const subTab = typeof window.vocabSubTab === 'function' ? window.vocabSubTab() : 'hub';
+      const isVocab = (typeof page !== 'undefined' && page === 'vocab') || location.hash === '#vocab';
+      const view = $('view');
+      if (isVocab && view && subTab !== 'hub'){
+        const store = loadVocabStore();
+        const node = subTab === 'progress' ? renderProgressView(store) : renderMinigameView(store);
+        view.replaceChildren(node);
+      }
+      return res;
+    };
+  }
+})();
+</script>
 
 </body></html>
