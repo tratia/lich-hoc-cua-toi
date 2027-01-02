@@ -1614,25 +1614,117 @@ document.addEventListener('click', (e) => {
     return wrap;
   }
 
+  function normalizeWord(s){
+    return String(s || '').toLowerCase().replace(/[^a-z0-9\s'-]/g, '').trim();
+  }
+
   function startGame(mode, pool){
-    gameMode = mode;
     const sample = pool.filter(x => x.word && x.meaning);
-    const target = sample[Math.floor(Math.random() * sample.length)] || { word: 'album', meaning: 'album nhạc' };
-    const options = [target.meaning];
-    const others = sample.filter(x => x.meaning !== target.meaning).sort(() => Math.random() - 0.5);
-    for (const o of others){
-      if (options.length >= 4) break;
-      options.push(o.meaning);
+    const list = sample.length ? sample : [{ word: 'album', meaning: 'album nhạc' }];
+    const prevScore = gameState?.mode === mode ? (gameState.score || 0) : 0;
+    const prevStreak = gameState?.mode === mode ? (gameState.streak || 0) : 0;
+
+    if (mode === 'chain_word'){
+      const reqChar = gameState?.nextChar || '';
+      const candidates = reqChar
+        ? list.filter(x => normalizeWord(x.word).startsWith(reqChar))
+        : list;
+      const target = (candidates.length ? candidates : list)[Math.floor(Math.random() * (candidates.length ? candidates.length : list.length))];
+      const clean = normalizeWord(target.word);
+      const nextChar = clean.slice(-1).replace(/[^a-z]/g, '') || 'a';
+      const choices = [target.word];
+      for (const o of list.filter(x => x.word !== target.word).sort(() => Math.random() - 0.5)){
+        if (choices.length >= 4) break;
+        choices.push(o.word);
+      }
+      choices.sort(() => Math.random() - 0.5);
+      gameState = { mode, score: prevScore, streak: prevStreak, hp: 3, reqChar, nextChar, target, choices, typed: '', fallPct: 0, timeLeft: 45, status: '' };
+    } else {
+      const target = list[Math.floor(Math.random() * list.length)];
+      const options = [target.meaning];
+      for (const o of list.filter(x => x.meaning !== target.meaning).sort(() => Math.random() - 0.5)){
+        if (options.length >= 4) break;
+        options.push(o.meaning);
+      }
+      options.sort(() => Math.random() - 0.5);
+      gameState = {
+        mode,
+        score: prevScore,
+        streak: prevStreak,
+        hp: mode === 'defense' ? (gameState?.hp ?? 3) : 3,
+        timeLeft: mode === 'race' ? (gameState?.timeLeft ?? 45) : 45,
+        fallPct: 12,
+        target,
+        options,
+        typed: '',
+        hintCount: 0,
+        status: ''
+      };
     }
-    options.sort(() => Math.random() - 0.5);
-    gameState = {
-      score: (gameState?.score || 0),
-      streak: (gameState?.streak || 0),
-      target,
-      options,
-      feedback: ''
-    };
-    render();
+    paintSubView();
+  }
+
+  let gameTicker = null;
+  function stopGameTicker(){
+    if (gameTicker){ clearInterval(gameTicker); gameTicker = null; }
+  }
+
+  function ensureGameTicker(activePool){
+    stopGameTicker();
+    if (!gameState) return;
+    gameTicker = setInterval(() => {
+      if (!gameState || vocabSub !== 'minigame'){ stopGameTicker(); return; }
+      if (gameState.mode === 'defense'){
+        gameState.fallPct += 4;
+        if (gameState.fallPct >= 100){
+          gameState.hp -= 1; gameState.streak = 0;
+          if (typeof toast === 'function') toast('💥 Quái chạm tường thành! Mất 1 máu');
+          if (gameState.hp <= 0){ gameState.status = 'lost'; stopGameTicker(); paintSubView(); return; }
+          startGame('defense', activePool);
+        } else {
+          paintSubView();
+        }
+      } else if (gameState.mode === 'race'){
+        gameState.timeLeft -= 1;
+        if (gameState.timeLeft <= 0){ gameState.timeLeft = 0; gameState.status = 'done'; stopGameTicker(); paintSubView(); return; }
+        paintSubView();
+      } else if (gameState.mode === 'chain'){
+        gameState.fallPct += 7;
+        if (gameState.fallPct >= 100){
+          gameState.streak = 0;
+          if (typeof toast === 'function') toast('🐱 Nghĩa rơi chạm đáy! Đổi từ mới');
+          startGame('chain', activePool);
+        } else {
+          paintSubView();
+        }
+      }
+    }, 1000);
+  }
+
+  function awardHit(activePool, pts = 10){
+    gameState.score += pts;
+    gameState.streak += 1;
+    if (typeof toast === 'function') toast(`✨ Chuẩn luôn! +${pts} điểm`);
+    startGame(gameState.mode, activePool);
+    if (gameState.mode === 'defense' || gameState.mode === 'race' || gameState.mode === 'chain') ensureGameTicker(activePool);
+  }
+
+  function awardMiss(activePool, msg){
+    gameState.streak = 0;
+    if (gameState.mode === 'defense'){
+      gameState.hp -= 1;
+      if (typeof toast === 'function') toast(msg || '❌ Sai rồi! Mất 1 máu');
+      if (gameState.hp <= 0){ gameState.status = 'lost'; stopGameTicker(); paintSubView(); return; }
+      gameState.fallPct = Math.min(95, gameState.fallPct + 18);
+      paintSubView();
+    } else if (gameState.mode === 'race'){
+      gameState.timeLeft = Math.max(0, gameState.timeLeft - 3);
+      if (typeof toast === 'function') toast(msg || '🐢 Bóng ma vượt lên! -3s');
+      paintSubView();
+    } else {
+      if (typeof toast === 'function') toast(msg || 'Chưa khớp, thử lại nhé!');
+      paintSubView();
+    }
   }
 
   function renderMinigameView(store){
@@ -1640,91 +1732,143 @@ document.addEventListener('click', (e) => {
     const duePool = pool.filter(x => x.isDue);
     const activePool = duePool.length ? duePool : pool;
 
-    const wrap = document.createElement('div');
-    wrap.className = 'vh-wrap';
+    const wrap = document.createElement('div'); wrap.className = 'vh-wrap';
+    const hero = document.createElement('section'); hero.className = 'vh-hero-game';
+    hero.innerHTML = `<div><span class="vh-pill">Bộ từ: ${duePool.length ? `Đến hạn (${duePool.length})` : `Tất cả (${pool.length})`}</span><h2 style="margin-top:8px">🏰 Thủ thành bãi biển</h2><p class="sub" style="margin:4px 0 0">Quái bò tới tường thành — gõ đúng từ tiếng Anh để bắn hạ trước khi mất hết 3 máu.</p></div>`;
+    const playHero = document.createElement('button'); playHero.type = 'button'; playHero.className = 'primary'; playHero.textContent = '▶ Chơi ngay';
+    playHero.onclick = () => { startGame('defense', activePool); ensureGameTicker(activePool); };
+    hero.appendChild(playHero); wrap.appendChild(hero);
 
-    const hero = document.createElement('section');
-    hero.className = 'vh-hero-game';
-    hero.innerHTML = `<div><span class="vh-pill">Dùng chung bộ từ: ${duePool.length ? `Đến hạn (${duePool.length})` : `Tất cả (${pool.length})`}</span><h2 style="margin-top:8px">🏰 Thủ thành bãi biển</h2><p class="sub" style="margin:4px 0 0">Nghe/nhìn từ tiếng Anh, chọn đúng nghĩa trước khi hết lượt để bảo vệ bờ thành.</p></div>`;
-    const playHero = document.createElement('button');
-    playHero.type = 'button';
-    playHero.className = 'primary';
-    playHero.textContent = '▶ Chơi ngay';
-    playHero.onclick = () => startGame('defense', activePool);
-    hero.appendChild(playHero);
-    wrap.appendChild(hero);
-
-    const games = document.createElement('div');
-    games.className = 'vh-games';
+    const games = document.createElement('div'); games.className = 'vh-games';
     [
-      ['race', '🏎️ Đua bóng ma', 'Ghép nghĩa nhanh để tăng chuỗi streak.'],
-      ['chain', '🐱 Mèo bắt chữ', 'Nhận diện từ vựng đang đến hạn ôn.'],
-      ['defense', '🔗 Nối từ', 'Luyện phản xạ nghĩa từ bộ từ cá nhân.']
+      ['race', '🏎️ Đua bóng ma', 'Đếm ngược 45s — chọn đúng nghĩa để xe vượt bóng ma.'],
+      ['chain', '🐱 Mèo bắt chữ', 'Nghĩa rơi liên tục — bắt đúng từ trước khi chạm đáy.'],
+      ['chain_word', '🔗 Nối chữ', 'Nối từ theo chữ cái cuối → chữ cái đầu.']
     ].forEach(([mode, title, desc]) => {
-      const card = document.createElement('div');
-      card.className = 'vh-game-card';
+      const card = document.createElement('div'); card.className = 'vh-game-card';
       card.innerHTML = `<b>${title}</b><span class="sub">${desc}</span>`;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = '▶ Chơi';
-      b.onclick = () => startGame(mode, activePool);
-      card.appendChild(b);
-      games.appendChild(card);
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = '▶ Chơi';
+      b.onclick = () => {
+        startGame(mode, activePool);
+        if (mode === 'race' || mode === 'chain') ensureGameTicker(activePool);
+        else stopGameTicker();
+      };
+      card.appendChild(b); games.appendChild(card);
     });
     wrap.appendChild(games);
 
-    if (gameMode && gameState){
-      const arena = document.createElement('section');
-      arena.className = 'vh-arena';
-      const top = document.createElement('div');
-      top.className = 'bar';
-      top.innerHTML = `<b class="grow">Điểm: ${gameState.score} · Chuỗi: ${gameState.streak}</b>`;
-      const exitBtn = document.createElement('button');
-      exitBtn.type = 'button';
-      exitBtn.className = 'mini';
-      exitBtn.textContent = 'Thoát game';
-      exitBtn.onclick = () => { gameMode = null; gameState = null; render(); };
-      top.appendChild(exitBtn);
-      arena.appendChild(top);
+    if (gameState){
+      const arena = document.createElement('section'); arena.className = 'vh-arena';
+      const top = document.createElement('div'); top.className = 'bar';
+      const modeNames = { defense: '🏰 Thủ thành', race: '🏎️ Đua bóng ma', chain: '🐱 Mèo bắt chữ', chain_word: '🔗 Nối chữ' };
+      const meta = gameState.mode === 'defense'
+        ? `❤️ ${gameState.hp}/3 · Quái: ${Math.min(100, gameState.fallPct)}%`
+        : gameState.mode === 'race'
+          ? `⏱️ ${gameState.timeLeft}s`
+          : gameState.mode === 'chain'
+            ? `📉 Độ rơi: ${Math.min(100, gameState.fallPct)}%`
+            : `🔤 Cần chữ: ${(gameState.reqChar || 'tự do').toUpperCase()} → kế: ${gameState.nextChar.toUpperCase()}`;
+      top.innerHTML = `<b class="grow">${modeNames[gameState.mode] || 'Game'} · Điểm: ${gameState.score} · Chuỗi: ${gameState.streak} · ${meta}</b>`;
+      const exitBtn = document.createElement('button'); exitBtn.type = 'button'; exitBtn.className = 'mini'; exitBtn.textContent = 'Thoát game';
+      exitBtn.onclick = () => { stopGameTicker(); gameState = null; paintSubView(); };
+      top.appendChild(exitBtn); arena.appendChild(top);
 
-      const qRow = document.createElement('div');
-      qRow.className = 'bar';
-      qRow.innerHTML = `<span class="vh-target">${gameState.target.word}</span><span class="sub">${gameState.target.ipa || ''}</span>`;
-      const spk = document.createElement('button');
-      spk.type = 'button';
-      spk.className = 'mini';
-      spk.textContent = '🔊 Nghe';
-      spk.onclick = () => speakWord(gameState.target.word);
-      qRow.appendChild(spk);
-      arena.appendChild(qRow);
+      if (gameState.status === 'lost' || gameState.status === 'done'){
+        arena.appendChild(Object.assign(document.createElement('div'), {
+          className: 'vh-target',
+          textContent: gameState.status === 'lost' ? '💥 Thành bị vỡ rồi!' : '🏁 Về đích rồi!'
+        }));
+        const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'primary'; retry.textContent = 'Chơi lại';
+        retry.onclick = () => { gameState = null; startGame(modeNames[gameState?.mode] ? 'defense' : 'defense', activePool); };
+        const again = document.createElement('button'); again.type = 'button'; again.className = 'primary'; again.textContent = 'Chơi lại ván mới';
+        again.onclick = () => { const m = gameState.mode; gameState = null; startGame(m, activePool); if (m === 'defense' || m === 'race' || m === 'chain') ensureGameTicker(activePool); };
+        arena.appendChild(again);
+        wrap.appendChild(arena);
+        return wrap;
+      }
 
-      const opts = document.createElement('div');
-      opts.className = 'vh-games';
-      gameState.options.forEach(opt => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = opt;
-        b.onclick = () => {
-          if (opt === gameState.target.meaning){
-            gameState.score += 10;
-            gameState.streak += 1;
-            if (typeof toast === 'function') toast('✨ Chuẩn luôn! +10 điểm');
+      if (gameState.mode === 'defense'){
+        const meter = document.createElement('div'); meter.className = 'meter';
+        meter.innerHTML = `<i style="width:${Math.min(100, gameState.fallPct)}%"></i>`;
+        arena.appendChild(meter);
+
+        const qRow = document.createElement('div'); qRow.className = 'bar';
+        qRow.innerHTML = `<span class="vh-pill">Nghĩa: ${gameState.target.meaning}</span><span class="sub">Gợi ý: ${gameState.target.word.slice(0, Math.max(1, gameState.hintCount + 1))}…</span>`;
+        const spk = document.createElement('button'); spk.type = 'button'; spk.className = 'mini'; spk.textContent = '🔊 Nghe';
+        spk.onclick = () => speakWord(gameState.target.word);
+        const hintBtn = document.createElement('button'); hintBtn.type = 'button'; hintBtn.className = 'mini'; hintBtn.textContent = '💡 Gợi ý';
+        hintBtn.onclick = () => { gameState.hintCount += 1; paintSubView(); };
+        qRow.append(spk, hintBtn); arena.appendChild(qRow);
+
+        const formRow = document.createElement('form'); formRow.className = 'bar';
+        const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'Gõ từ tiếng Anh để bắn hạ…'; inp.value = gameState.typed; inp.autofocus = true;
+        const fire = document.createElement('button'); fire.type = 'submit'; fire.className = 'primary'; fire.textContent = '🎯 Bắn';
+        formRow.append(inp, fire);
+        formRow.onsubmit = (e) => {
+          e.preventDefault();
+          if (normalizeWord(inp.value) === normalizeWord(gameState.target.word)){
+            awardHit(activePool, 15);
           } else {
-            gameState.streak = 0;
-            if (typeof toast === 'function') toast('Đáp án đúng: ' + gameState.target.meaning);
+            gameState.typed = inp.value;
+            awardMiss(activePool, 'Đáp án: ' + gameState.target.word);
           }
-          startGame(gameMode, activePool);
         };
-        opts.appendChild(b);
-      });
-      arena.appendChild(opts);
+        arena.appendChild(formRow);
+      } else if (gameState.mode === 'chain_word'){
+        const qRow = document.createElement('div'); qRow.className = 'bar';
+        qRow.innerHTML = `<span class="vh-target">${gameState.target.word}</span><span class="sub">${gameState.target.meaning}</span>`;
+        const spk = document.createElement('button'); spk.type = 'button'; spk.className = 'mini'; spk.textContent = '🔊 Nghe';
+        spk.onclick = () => speakWord(gameState.target.word); qRow.appendChild(spk); arena.appendChild(qRow);
+
+        const opts = document.createElement('div'); opts.className = 'vh-games';
+        gameState.choices.forEach(w => {
+          const b = document.createElement('button'); b.type = 'button'; b.textContent = w;
+          b.onclick = () => {
+            if (normalizeWord(w).startsWith(gameState.nextChar) || !gameState.reqChar){
+              gameState.nextChar = normalizeWord(w).slice(-1).replace(/[^a-z]/g, '') || 'a';
+              awardHit(activePool, 12);
+            } else {
+              awardMiss(activePool, `Cần từ bắt đầu bằng "${gameState.nextChar.toUpperCase()}"`);
+            }
+          };
+          opts.appendChild(b);
+        });
+        arena.appendChild(opts);
+      } else {
+        if (gameState.mode === 'chain'){
+          const meter = document.createElement('div'); meter.className = 'meter';
+          meter.innerHTML = `<i style="width:${Math.min(100, gameState.fallPct)}%"></i>`;
+          arena.appendChild(meter);
+        }
+        const qRow = document.createElement('div'); qRow.className = 'bar';
+        qRow.innerHTML = gameState.mode === 'chain'
+          ? `<span class="vh-target">⬇ ${gameState.target.meaning}</span>`
+          : `<span class="vh-target">${gameState.target.word}</span><span class="sub">${gameState.target.ipa || ''}</span>`;
+        const spk = document.createElement('button'); spk.type = 'button'; spk.className = 'mini'; spk.textContent = '🔊 Nghe';
+        spk.onclick = () => speakWord(gameState.target.word); qRow.appendChild(spk); arena.appendChild(qRow);
+
+        const opts = document.createElement('div'); opts.className = 'vh-games';
+        const labels = gameState.mode === 'chain'
+          ? gameState.options.map(m => pool.find(x => x.meaning === m)?.word || m)
+          : gameState.options;
+        labels.forEach((lbl, idx) => {
+          const b = document.createElement('button'); b.type = 'button'; b.textContent = lbl;
+          b.onclick = () => {
+            const ok = gameState.mode === 'chain'
+              ? normalizeWord(lbl) === normalizeWord(gameState.target.word)
+              : gameState.options[idx] === gameState.target.meaning;
+            if (ok) awardHit(activePool, gameState.mode === 'race' ? 15 : 10);
+            else awardMiss(activePool, 'Đáp án đúng: ' + (gameState.mode === 'chain' ? gameState.target.word : gameState.target.meaning));
+          };
+          opts.appendChild(b);
+        });
+        arena.appendChild(opts);
+      }
       wrap.appendChild(arena);
     }
-
     return wrap;
   }
 
-  // Bọc render() lần nữa để can thiệp khi page === 'vocab' và vocabSubTab !== 'hub'
   const currentRender = window.render;
   if (typeof currentRender === 'function'){
     window.render = function(...args){
