@@ -1307,7 +1307,7 @@ document.addEventListener('click', (e) => {
       'Mèo bắt chữ': window.CatCatcherGame,
       'Thủ thành bãi biển': window.BeachDefenseGame,
       'Đua bóng ma': window.GhostRacingGame,
-      'Nối chữ': window.WordLinkGame
+      'Nối chữ': window.WordLinkGame,
       'Căn bản': window.BasicsHub,
     };
     const mod = gameMap[gameName] || window.CatCatcherGame;
@@ -1331,7 +1331,7 @@ document.addEventListener('click', (e) => {
 
     const card = btn.closest('.card, .tile, [class*="game"], [class*="mg-"], section, article, div');
     const cardText = card?.textContent || '';
-    const matchedGame = ['Thủ thành bãi biển', 'Đua bóng ma', 'Mèo bắt chữ', 'Nối chữ']
+    const matchedGame = ['Thủ thành bãi biển', 'Đua bóng ma', 'Mèo bắt chữ', 'Nối chữ', 'Căn bản']
       .find((name) => cardText.includes(name));
 
     if (!matchedGame) return;
