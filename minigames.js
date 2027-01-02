@@ -733,4 +733,195 @@
       hostEl = null;
     }
   };
+  // === NỀN MÀN LUYỆN + ÂM THANH GÕ PHÍM (V2) ===
+  const BG_KEY = 'lichhoc-mg-bg-v1';
+  const THEMES = [
+    ['paper',   'Giấy',      'Nền trơn như mọi trang', '#fcfaf5', '#f3ede0', 'none'],
+    ['cat',     'Góc mèo',   'Mèo ngồi canh bạn học',   '#fae8d8', '#f3d4be', 'cat'],
+    ['clouds',  'Mây trôi',   'Mây trắng trôi chậm',     '#dce8f5', '#f4f7fb', 'clouds'],
+    ['sunset',  'Hoàng hôn', 'Tím hồng, mây lửng lơ',   '#d9c6e8', '#f8d8c8', 'clouds'],
+    ['dawn',    'Bình minh', 'Đào hồng, nắng sớm',      '#fde3d4', '#fff5eb', 'clouds'],
+    ['starry',  'Đêm sao',   'Sao lấp lánh nhẹ',        '#4f5578', '#8d8ab0', 'stars'],
+    ['rain',    'Mưa rơi',   'Mưa xiên rơi nhẹ',        '#cfd8e0', '#eef2f5', 'rain'],
+    ['snow',    'Tuyết rơi', 'Bông tuyết rơi chậm',     '#d8e2ec', '#f5f8fb', 'snow'],
+    ['aurora',  'Cực quang', 'Dải sáng xanh tím lượn',  '#c7ece3', '#dcd0f5', 'aurora']
+  ];
+  const KEY_SOUNDS = [
+    ['water',  'Giọt nước', 520, 'sine'],
+    ['click',  'Phím click', 1200, 'square'],
+    ['thock',  'Phím trầm', 180, 'triangle'],
+    ['soft',   'Phím êm',   320, 'sine'],
+    ['type',   'Máy chữ',   740, 'triangle'],
+    ['bubble', 'Bong bóng', 440, 'sine'],
+    ['wood',   'Gõ gỗ',     260, 'triangle'],
+    ['music',  'Hộp nhạc',  880, 'sine']
+  ];
+
+  const bgCfg = Object.assign({
+    night: false,
+    bg: 'cat',
+    size: 'md', // sm | md | lg
+    motion: true,
+    sfx: true,
+    keySoundOn: true,
+    keySound: 'type'
+  }, (() => { try { return JSON.parse(localStorage.getItem(BG_KEY) || 'null') || {}; } catch { return {}; } })());
+
+  function saveBgCfg() {
+    try { localStorage.setItem(BG_KEY, JSON.stringify(bgCfg)); } catch {}
+  }
+
+  function playKeySound() {
+    if (!bgCfg.keySoundOn) return;
+    const found = KEY_SOUNDS.find(x => x[0] === bgCfg.keySound) || KEY_SOUNDS[4];
+    try {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return;
+      const ctx = new C(), o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = found[3];
+      o.frequency.setValueAtTime(found[2] * (0.95 + Math.random() * 0.1), ctx.currentTime);
+      g.gain.setValueAtTime(0.045, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.06);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.07);
+    } catch {}
+  }
+
+  function svgPreview(id, night) {
+    const t = THEMES.find(x => x[0] === id) || THEMES[0];
+    const c1 = night ? '#242138' : t[3];
+    const c2 = night ? '#3c345c' : t[4];
+    let extra = '';
+    if (t[5] === 'cat') extra = `<circle cx="30" cy="48" r="12" fill="#6f737d"/><circle cx="23" cy="38" r="4" fill="#6f737d"/><circle cx="37" cy="38" r="4" fill="#6f737d"/><circle cx="88" cy="20" r="3" fill="#ffd166"/><circle cx="106" cy="29" r="2.5" fill="#ffd166"/>`;
+    if (t[5] === 'rain') extra = `<path d="M18 10L12 24M44 14L38 28M70 8L64 22M96 16L90 30M28 36L22 50M58 34L52 48M86 38L80 52" stroke="#7c98b3" stroke-width="2" stroke-linecap="round"/>`;
+    if (t[5] === 'snow') extra = `<circle cx="24" cy="18" r="2.5" fill="#fff"/><circle cx="62" cy="14" r="2" fill="#fff"/><circle cx="98" cy="26" r="3" fill="#fff"/><circle cx="46" cy="42" r="2.2" fill="#fff"/><circle cx="84" cy="46" r="2" fill="#fff"/>`;
+    if (t[5] === 'stars') extra = `<circle cx="26" cy="18" r="1.8" fill="#fff6b3"/><circle cx="72" cy="14" r="1.4" fill="#fff"/><circle cx="104" cy="34" r="2" fill="#fff6b3"/><circle cx="52" cy="42" r="1.5" fill="#fff"/>`;
+    if (t[5] === 'clouds') extra = `<rect x="18" y="20" width="34" height="8" rx="4" fill="#fff" opacity=".8"/><rect x="74" y="32" width="38" height="8" rx="4" fill="#fff" opacity=".7"/>`;
+    return `<svg viewBox="0 0 130 62" width="100%" height="62" style="display:block;border-radius:10px;border:1px dashed rgba(74,53,96,.25)"><defs><linearGradient id="g_${id}_${night?1:0}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="130" height="62" fill="url(#g_${id}_${night?1:0})"/>${extra}</svg>`;
+  }
+
+  const extraCss = document.createElement('style');
+  extraCss.textContent = `
+    .mg-bg-backdrop{position:fixed;inset:0;z-index:80;background:rgba(36,28,49,.45);display:grid;place-items:center;padding:14px}
+    .mg-bg-sheet{width:min(520px,100%);max-height:88vh;overflow:auto;background:#fcfaf5;color:#3c2e47;border:2px solid #e6ddd0;border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 18px 44px rgba(0,0,0,.22)}
+    .mg-bg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .mg-bg-card{background:#fff;border:1.5px solid #e6ddd0;border-radius:14px;padding:7px;text-align:left;display:flex;flex-direction:column;gap:4px;box-shadow:none}
+    .mg-bg-card.active{border-color:#e08a3c;box-shadow:0 0 0 2px rgba(224,138,60,.25)}
+    .mg-bg-card b{font-size:13px}.mg-bg-card small{font-size:11px;color:#7a6c85;line-height:1.2}
+    .mg-switch{width:46px;height:26px;border-radius:999px;border:none;background:#cbd5e1;position:relative;padding:0;box-shadow:none}
+    .mg-switch.on{background:#386641}
+    .mg-switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s}
+    .mg-switch.on::after{transform:translateX(20px)}
+    .mg-ks-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+    @media (max-width:520px){.mg-bg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mg-ks-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    .mg-size-sm #mgInput{font-size:14px}.mg-size-lg #mgInput{font-size:20px;padding:12px 16px}
+  `;
+  document.head.appendChild(extraCss);
+
+  function openBgSheet() {
+    document.querySelector('.mg-bg-backdrop')?.remove();
+    const back = document.createElement('div');
+    back.className = 'mg-bg-backdrop';
+    const sheet = document.createElement('div');
+    sheet.className = 'mg-bg-sheet';
+    sheet.innerHTML = `
+      <div class="bar"><h2 class="grow">Nền màn luyện</h2><button type="button" class="mini" id="mgBgClose">✕</button></div>
+      <div class="sub">Áp cho mọi màn luyện, đổi lúc nào cũng được.</div>
+      <div class="mg-pills">
+        <button type="button" class="mg-pill ${!bgCfg.night ? 'active' : ''}" id="mgDay">☀️ Ban ngày</button>
+        <button type="button" class="mg-pill ${bgCfg.night ? 'active' : ''}" id="mgNight">🌙 Ban đêm</button>
+      </div>
+      <div class="mg-bg-grid" id="mgBgGrid"></div>
+      <div class="mg-row"><b>Cỡ nội dung</b><div class="mg-pills">${[['sm','Nhỏ'],['md','Vừa'],['lg','Lớn']].map(([k,l])=>`<button type="button" class="mg-pill ${bgCfg.size===k?'active':''}" data-sz="${k}">${l}</button>`).join('')}</div></div>
+      <div class="mg-row"><div><b>Chuyển động</b><div class="sub">Mây trôi, mưa rơi, sao lấp lánh, cực quang.</div></div><button type="button" class="mg-switch ${bgCfg.motion?'on':''}" data-sw="motion"></button></div>
+      <div class="mg-row"><div><b>Âm thanh khi bấm</b><div class="sub">Chuông khi bắt trúng, cảnh báo khi trượt.</div></div><button type="button" class="mg-switch ${bgCfg.sfx?'on':''}" data-sw="sfx"></button></div>
+      <div class="mg-row"><div><b>Tiếng gõ phím</b><div class="sub">Kêu mỗi lần gõ một chữ. Bấm kiểu để nghe thử.</div></div><button type="button" class="mg-switch ${bgCfg.keySoundOn?'on':''}" data-sw="keySoundOn"></button></div>
+      <div class="mg-ks-grid" id="mgKsGrid"></div>
+    `;
+    back.appendChild(sheet);
+    document.body.appendChild(back);
+
+    const drawCards = () => {
+      const grid = sheet.querySelector('#mgBgGrid');
+      grid.innerHTML = THEMES.map(([id, name, desc]) => `
+        <button type="button" class="mg-bg-card ${bgCfg.bg===id?'active':''}" data-bg="${id}">
+          ${svgPreview(id, bgCfg.night)}<b>${name}</b><small>${desc}</small>
+        </button>`).join('');
+      grid.querySelectorAll('[data-bg]').forEach(el => el.onclick = () => {
+        bgCfg.bg = el.dataset.bg; saveBgCfg(); drawCards(); applyThemeNow();
+      });
+      const ks = sheet.querySelector('#mgKsGrid');
+      ks.innerHTML = KEY_SOUNDS.map(([id, name]) => `
+        <button type="button" class="mg-pill ${bgCfg.keySound===id?'active':''}" data-ks="${id}">${name}</button>`).join('');
+      ks.querySelectorAll('[data-ks]').forEach(el => el.onclick = () => {
+        bgCfg.keySound = el.dataset.ks; bgCfg.keySoundOn = true; saveBgCfg(); playKeySound(); drawCards();
+      });
+    };
+    drawCards();
+
+    sheet.querySelector('#mgBgClose').onclick = () => back.remove();
+    back.onclick = (e) => { if (e.target === back) back.remove(); };
+    sheet.querySelector('#mgDay').onclick = () => { bgCfg.night = false; saveBgCfg(); openBgSheet(); applyThemeNow(); };
+    sheet.querySelector('#mgNight').onclick = () => { bgCfg.night = true; saveBgCfg(); openBgSheet(); applyThemeNow(); };
+    sheet.querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { bgCfg.size = b.dataset.sz; saveBgCfg(); openBgSheet(); applyThemeNow(); });
+    sheet.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => {
+      const k = b.dataset.sw; bgCfg[k] = !bgCfg[k]; saveBgCfg(); b.classList.toggle('on', bgCfg[k]);
+    });
+  }
+
+  function applyThemeNow() {
+    const shell = document.querySelector('.mg-shell');
+    if (shell) {
+      shell.classList.remove('mg-size-sm', 'mg-size-md', 'mg-size-lg');
+      shell.classList.add('mg-size-' + bgCfg.size);
+    }
+    const canvas = document.getElementById('mgCanvas');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.clientWidth || 760, h = canvas.clientHeight || 420;
+      const t = THEMES.find(x => x[0] === bgCfg.bg) || THEMES[0];
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, bgCfg.night ? '#201d34' : t[3]);
+      g.addColorStop(1, bgCfg.night ? '#3b335c' : t[4]);
+      ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      const tick = bgCfg.motion ? performance.now() * 0.02 : 0;
+      if (t[5] === 'rain') {
+        ctx.strokeStyle = 'rgba(120,150,185,.45)';
+        for (let i = 0; i < 28; i++) {
+          const x = ((i * 57 + tick * 2) % (w + 60)) - 30;
+          const y = ((i * 41 + tick * 7) % h);
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 14); ctx.stroke();
+        }
+      } else if (t[5] === 'snow' || t[5] === 'stars') {
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        for (let i = 0; i < 24; i++) {
+          const x = (i * 73) % w;
+          const y = t[5] === 'snow' ? ((i * 39 + tick * 2.5) % h) : ((i * 53) % (h * 0.7));
+          ctx.beginPath(); ctx.arc(x, y, t[5] === 'snow' ? 3 : 1.8, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  const origMount = window.CatCatcherGame.mount;
+  window.CatCatcherGame.mount = function(el) {
+    origMount(el);
+    const hud = el.querySelector('.mg-hud .mg-pills');
+    if (hud && !hud.querySelector('#mgBgOpen')) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = 'mgBgOpen'; b.className = 'mini'; b.textContent = '🎨 Nền luyện';
+      b.onclick = openBgSheet;
+      hud.prepend(b);
+    }
+    applyThemeNow();
+    const inp = document.getElementById('mgInput');
+    if (inp && !inp.dataset.ksBound) {
+      inp.dataset.ksBound = '1';
+      inp.addEventListener('keydown', (e) => {
+        if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
+      });
+    }
+  };
+
 })();
