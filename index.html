@@ -135,6 +135,45 @@ button,.mini,select{min-height:42px;border-radius:var(--radius-btn)}
   #openVocabBtn{width:100%;margin-left:0!important}
   .vc-grid2{grid-template-columns:1fr}
 }
+<style>
+/* === UI v2 Override: Sidebar trái kiểu Parroto === */
+@media (min-width:920px){
+  body.ui-v2-ready main{
+    display:grid;
+    grid-template-columns:236px minmax(0,1fr);
+    grid-template-areas:
+      "head head"
+      "side exam"
+      "side view";
+    gap:14px 18px;
+    align-items:stretch;
+  }
+  body.ui-v2-ready header{grid-area:head;margin:0}
+  body.ui-v2-ready #nav{
+    grid-area:side;
+    position:sticky;
+    top:14px;
+    align-self:start;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    background:var(--card);
+    border:1.5px solid var(--line);
+    border-radius:22px;
+    padding:12px;
+    box-shadow:var(--shadow-soft);
+    overflow:visible;
+  }
+  body.ui-v2-ready #nav button{width:100%;justify-content:flex-start;text-align:left}
+  body.ui-v2-ready #examBar{grid-area:exam;margin:0;align-self:center}
+  body.ui-v2-ready #view{grid-area:view;min-width:0}
+  body.ui-v2-ready #view > .cols,
+  body.ui-v2-ready #view .clock-wrap,
+  body.ui-v2-ready #view .timer-wrap{width:100%}
+  body.ui-v2-ready #view .clock-card,
+  body.ui-v2-ready #view .timer-card{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+}
+</style>
 
 </style>
 
