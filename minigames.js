@@ -1012,7 +1012,7 @@
     return { shell, stats, body };
   }
 
-   // === THỦ THÀNH BÃI BIỂN (SẢNH + 3 LÀN + GỢI Ý TAB) ===
+   // === THỦ THÀNH BÃI BIỂN (SẢNH + BÃI BIỂN ĐẸP + HIỆN ĐÁP ÁN KHI TRƯỢT + TỰ XÓA KHI SAI) ===
   window.BeachDefenseGame = (() => {
     const bdCfg = {
       mode: 'meaning_to_word',
@@ -1090,9 +1090,9 @@
         chars,
         revealed,
         lane,
-        progress: -0.08 - idx * 0.14,
-        speed: (0.032 + bdCfg.speed * 0.011) * (0.88 + Math.random() * 0.24),
-        hitFlash: 0
+        progress: -0.06 - idx * 0.16,
+        speed: (0.028 + bdCfg.speed * 0.01) * (0.88 + Math.random() * 0.24),
+        phase: Math.random() * Math.PI * 2
       };
     }
 
@@ -1118,7 +1118,10 @@
           makeEnemy(pool, used, 1, 1)
         ],
         beams: [],
-        banner: ''
+        pops: [],
+        missCard: null,
+        missTimer: 0,
+        edgeFlash: 0
       };
       if (bdCfg.mode === 'audio_to_word') speak(state.enemies[0].item.word, bdCfg.sound);
       render();
@@ -1147,11 +1150,11 @@
       markCardSrs(hit.item, true);
       beep('hit', bdCfg.sound);
 
-      state.beams.push({ lane: hit.lane, fromX: 0.14, toX: Math.max(0.2, 1 - hit.progress), ttl: 0.25 });
+      state.beams.push({ lane: hit.lane, toX: Math.max(0.22, 1 - hit.progress), ttl: 0.24 });
+      state.pops.push({ lane: hit.lane, p: hit.progress, text: hit.item.word, ttl: 0.75 });
       state.killed += 1;
       state.combo += 1;
       state.score += 15 + Math.min(25, state.combo * 3);
-      state.banner = '';
 
       if (state.killed >= state.targetCount) {
         state.gameOver = true;
@@ -1182,11 +1185,82 @@
       }
     }
 
+    function drawTowerCharacter(ctx, x, y, type) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (type === 'cat') {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(-18, -24); ctx.lineTo(-3, -16); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(14, -8); ctx.lineTo(18, -24); ctx.lineTo(3, -16); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-17, -22, 34, 6);
+      } else if (type === 'frog') {
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath(); ctx.ellipse(0, 2, 20, 15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(-9, -12, 6, 0, Math.PI * 2); ctx.arc(9, -12, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(-9, -12, 2.5, 0, Math.PI * 2); ctx.arc(9, -12, 2.5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Rái cá kỹ sư
+        ctx.fillStyle = '#9a6b43';
+        ctx.beginPath(); ctx.ellipse(0, 2, 19, 16, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e6ccb2';
+        ctx.beginPath(); ctx.ellipse(0, 6, 10, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath(); ctx.roundRect(-18, -16, 36, 9, 4); ctx.fill();
+      }
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.arc(-6, 0, 2.3, 0, Math.PI * 2); ctx.arc(6, 0, 2.3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCrab(ctx, x, y, t) {
+      const walk = Math.sin(t * 7) * 3;
+      ctx.save();
+      ctx.translate(x, y);
+      // Càng cua + vỏ sò
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-16, 2); ctx.lineTo(-28, -8 + walk);
+      ctx.moveTo(16, 2); ctx.lineTo(28, -8 - walk);
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.arc(-30, -9 + walk, 6, 0, Math.PI * 2); ctx.fill();
+      // Chân
+      ctx.lineWidth = 2.5;
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(s * 10, 10); ctx.lineTo(s * 18, 20 + walk * s);
+        ctx.moveTo(s * 4, 12); ctx.lineTo(s * 8, 22 - walk * s);
+        ctx.stroke();
+      }
+      // Mai cua
+      const grad = ctx.createRadialGradient(-4, -6, 4, 0, 2, 24);
+      grad.addColorStop(0, '#c25934');
+      grad.addColorStop(1, '#6b2d1a');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = '#3b1d14';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 22, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Mắt
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(-7, -4, 3.5, 0, Math.PI * 2); ctx.arc(7, -4, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(-7, -4, 1.6, 0, Math.PI * 2); ctx.arc(7, -4, 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
     function drawBeach(canvas) {
       if (!canvas || !state) return;
       const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth || 820;
-      const h = canvas.clientHeight || 420;
+      const w = canvas.clientWidth || 860;
+      const h = canvas.clientHeight || 430;
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
@@ -1195,88 +1269,147 @@
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      const skyH = h * 0.26;
-      const sky = ctx.createLinearGradient(0, 0, 0, skyH);
-      sky.addColorStop(0, bgCfg.night ? '#1e243d' : '#7ec8e3');
-      sky.addColorStop(1, bgCfg.night ? '#374166' : '#dff4fc');
+      const nowSec = bgCfg.motion ? performance.now() / 1000 : 0;
+      const night = bgCfg.night;
+      const seaH = Math.round(h * 0.25);
+
+      // Trời & biển
+      const sky = ctx.createLinearGradient(0, 0, 0, seaH * 0.65);
+      sky.addColorStop(0, night ? '#1b2642' : '#5bb8e6');
+      sky.addColorStop(1, night ? '#31456e' : '#bfe8fa');
       ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, skyH);
+      ctx.fillRect(0, 0, w, seaH);
 
-      const sand = ctx.createLinearGradient(0, skyH, 0, h);
-      sand.addColorStop(0, bgCfg.night ? '#5a5248' : '#f3dfb6');
-      sand.addColorStop(1, bgCfg.night ? '#463f38' : '#e5c690');
-      ctx.fillStyle = sand;
-      ctx.fillRect(0, skyH, w, h - skyH);
+      const sea = ctx.createLinearGradient(0, seaH * 0.55, 0, seaH);
+      sea.addColorStop(0, night ? '#1d4e6b' : '#1fa2c4');
+      sea.addColorStop(1, night ? '#2a6f8a' : '#6fd3e3');
+      ctx.fillStyle = sea;
+      ctx.fillRect(0, seaH * 0.55, w, seaH * 0.45);
 
-      const laneTop = skyH + 24;
-      const laneH = (h - skyH - 42) / 3;
-      for (let l = 0; l < 3; l++) {
-        const y = laneTop + l * laneH + laneH * 0.55;
-        ctx.fillStyle = 'rgba(110, 72, 42, 0.26)';
-        ctx.fillRect(96, y - 5, w - 120, 10);
+      // Sóng trắng nhẹ
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 6; i++) {
+        const wx = ((i * 170 + nowSec * 28) % (w + 120)) - 60;
+        ctx.beginPath();
+        ctx.moveTo(wx, seaH - 4);
+        ctx.quadraticCurveTo(wx + 24, seaH - 12, wx + 48, seaH - 4);
+        ctx.stroke();
       }
 
-      // Tường thành bên trái
-      ctx.fillStyle = '#c8b6a6';
-      ctx.strokeStyle = '#4a3560';
-      ctx.lineWidth = 2.5;
-      ctx.fillRect(0, skyH - 20, 92, h - skyH + 20);
-      ctx.strokeRect(0, skyH - 20, 92, h - skyH + 20);
+      // Bãi cát
+      const sand = ctx.createLinearGradient(0, seaH, 0, h);
+      sand.addColorStop(0, night ? '#5f5547' : '#f4dfb4');
+      sand.addColorStop(0.55, night ? '#52493d' : '#ebd09b');
+      sand.addColorStop(1, night ? '#453d33' : '#dec085');
+      ctx.fillStyle = sand;
+      ctx.fillRect(0, seaH, w, h - seaH);
 
-      const towerObj = TOWERS.find((t) => t[0] === bdCfg.tower) || TOWERS[1];
-      ctx.font = '34px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(towerObj[3], 46, skyH + 26);
+      // 3 làn đường ray gỗ
+      const laneTop = seaH + 34;
+      const laneH = (h - seaH - 54) / 3;
+      for (let l = 0; l < 3; l++) {
+        const y = laneTop + l * laneH + laneH * 0.55;
+        ctx.fillStyle = 'rgba(115, 76, 43, 0.22)';
+        ctx.fillRect(102, y - 5, w - 124, 10);
+        for (let x = 108; x < w - 34; x += 58) {
+          ctx.fillStyle = '#b6895b';
+          ctx.strokeStyle = '#6d4c2f';
+          ctx.lineWidth = 1.2;
+          roundRect(ctx, x, y - 6, 48, 12, 4);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // Tường thành đá bên trái
+      const wallW = 98;
+      ctx.fillStyle = '#b8a38c';
+      ctx.strokeStyle = '#5c4738';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(0, seaH - 28, wallW, h - seaH + 28);
+      ctx.strokeRect(0, seaH - 28, wallW, h - seaH + 28);
+      for (let x = 4; x < wallW - 6; x += 24) {
+        ctx.fillStyle = '#cbb79f';
+        ctx.fillRect(x, seaH - 42, 16, 16);
+        ctx.strokeRect(x, seaH - 42, 16, 16);
+      }
+      // Cờ bay trên tháp
+      const wave = Math.sin(nowSec * 6) * 4;
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(wallW - 14, seaH - 64);
+      ctx.quadraticCurveTo(wallW + 14, seaH - 68 + wave, wallW + 28, seaH - 56 + wave);
+      ctx.lineTo(wallW - 14, seaH - 44);
+      ctx.closePath();
+      ctx.fill();
+
+      drawTowerCharacter(ctx, wallW / 2, seaH + 8, bdCfg.tower);
 
       // Tia đạn
       for (const bm of state.beams) {
         const y = laneTop + bm.lane * laneH + laneH * 0.55;
-        ctx.strokeStyle = bdCfg.tower === 'frog' ? '#38bdf8' : bdCfg.tower === 'cat' ? '#22d3ee' : '#f59e0b';
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = bdCfg.tower === 'frog' ? '#0ea5e9' : bdCfg.tower === 'cat' ? '#06b6d4' : '#f59e0b';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(92, y);
-        ctx.lineTo(Math.max(120, w * bm.toX), y);
+        ctx.moveTo(wallW, y);
+        ctx.lineTo(Math.max(130, w * bm.toX), y);
         ctx.stroke();
       }
 
-      // Quái + bong bóng nghĩa + hàng ô chữ gợi ý (không lộ đáp án)
+      // Hiệu ứng chữ bay lên khi bắn trúng
+      for (const p of state.pops) {
+        const y = laneTop + p.lane * laneH + laneH * 0.35 - (1 - p.ttl / 0.75) * 24;
+        const x = (w - 72) - (w - 190) * Math.max(0, Math.min(1, p.p));
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, p.ttl * 1.4);
+        ctx.font = '800 14px Baloo 2, sans-serif';
+        ctx.fillStyle = '#15803d';
+        ctx.textAlign = 'center';
+        ctx.fillText(`✓ ${p.text}`, x, y);
+        ctx.restore();
+      }
+
+      // Quái cua + bong bóng nghĩa + ô chữ gợi ý
       for (const e of state.enemies) {
         const y = laneTop + e.lane * laneH + laneH * 0.55;
-        const startX = w - 68;
-        const endX = 112;
+        const startX = w - 72;
+        const endX = wallW + 22;
         const x = startX - (startX - endX) * Math.max(0, Math.min(1, e.progress));
 
-        ctx.font = '34px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('🦀', x, y + 10);
+        drawCrab(ctx, x, y + 6, nowSec + e.phase);
 
         const label = bdCfg.mode === 'audio_to_word'
           ? '🔊 Nghe từ tiếng Anh'
           : bdCfg.mode === 'word_to_meaning'
             ? e.item.word
             : e.item.meaning;
-        const boxW = Math.min(250, Math.max(130, label.length * 8.5 + 26));
+        const showIpa = Boolean(e.item.ipa && bdCfg.mode !== 'audio_to_word');
+        const boxW = Math.min(260, Math.max(132, label.length * 8.2 + 28));
+        const boxH = showIpa ? 40 : 28;
         const bx = x - boxW / 2;
-        const by = y - 62;
+        const by = y - 68;
 
         ctx.fillStyle = '#fffdf7';
-        ctx.strokeStyle = '#4a3560';
+        ctx.strokeStyle = '#5c4738';
         ctx.lineWidth = 1.8;
-        roundRect(ctx, bx, by, boxW, e.item.ipa && bdCfg.mode !== 'audio_to_word' ? 40 : 28, 10);
+        roundRect(ctx, bx, by, boxW, boxH, 11);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = '#2d2238';
         ctx.font = '800 13px Nunito, sans-serif';
-        ctx.fillText(label.slice(0, 30), x, by + 18);
-        if (e.item.ipa && bdCfg.mode !== 'audio_to_word') {
+        ctx.textAlign = 'center';
+        ctx.fillText(label.slice(0, 32), x, by + 18);
+        if (showIpa) {
           ctx.fillStyle = '#7a6c85';
           ctx.font = '700 10px Nunito, sans-serif';
           ctx.fillText(e.item.ipa, x, by + 32);
         }
 
         const total = e.chars.length;
-        const slotW = Math.max(8, Math.min(16, Math.floor(boxW / Math.max(1, total)) - 2));
+        const slotW = Math.max(8, Math.min(15, Math.floor(boxW / Math.max(1, total)) - 2));
         const gap = 2;
         const totalW = total * slotW + (total - 1) * gap;
         const sx = x - totalW / 2;
@@ -1284,9 +1417,9 @@
           if (e.chars[i] === ' ') continue;
           const open = e.revealed.has(i);
           const rx = sx + i * (slotW + gap);
-          const ry = by + (e.item.ipa && bdCfg.mode !== 'audio_to_word' ? 43 : 31);
-          ctx.fillStyle = open ? '#ffd166' : '#e2e8f0';
-          ctx.strokeStyle = '#4a3560';
+          const ry = by + boxH + 4;
+          ctx.fillStyle = open ? '#ffd166' : 'rgba(255,255,255,0.88)';
+          ctx.strokeStyle = '#5c4738';
           ctx.lineWidth = 1.1;
           roundRect(ctx, rx, ry, slotW, 15, 3);
           ctx.fill();
@@ -1299,14 +1432,30 @@
         }
       }
 
-      if (state.banner) {
-        ctx.fillStyle = 'rgba(185, 28, 28, 0.9)';
-        roundRect(ctx, w / 2 - 140, 12, 280, 30, 999);
+      // Thẻ đáp án đúng khi quái trượt (không phủ đỏ màn hình)
+      if (state.missCard && state.missTimer > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, state.missTimer / 0.6);
+        const txt = `Trượt mất 1 mạng · Đáp án: ${state.missCard.word} (${state.missCard.meaning})`;
+        const pillW = Math.min(w - 32, Math.max(260, txt.length * 7.2 + 28));
+        const px = (w - pillW) / 2;
+        roundRect(ctx, px, 12, pillW, 34, 999);
+        ctx.fillStyle = '#fff9db';
         ctx.fill();
-        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#78350f';
         ctx.font = '800 13px Nunito, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(state.banner, w / 2, 31);
+        ctx.fillText(txt.slice(0, 74), w / 2, 34);
+        ctx.restore();
+      }
+
+      if (state.edgeFlash > 0) {
+        ctx.strokeStyle = `rgba(220, 38, 38, ${state.edgeFlash * 0.7})`;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, w - 10, h - 10);
       }
 
       ctx.restore();
@@ -1320,6 +1469,10 @@
 
       if (!state.paused && !state.gameOver) {
         state.beams = state.beams.filter((b) => (b.ttl -= dt) > 0);
+        state.pops = state.pops.filter((p) => (p.ttl -= dt) > 0);
+        if (state.missTimer > 0 && (state.missTimer -= dt) <= 0) state.missCard = null;
+        if (state.edgeFlash > 0) state.edgeFlash = Math.max(0, state.edgeFlash - dt * 2.5);
+
         for (let i = 0; i < state.enemies.length; i++) {
           const e = state.enemies[i];
           e.progress += e.speed * dt;
@@ -1327,7 +1480,9 @@
             markCardSrs(e.item, false);
             beep('miss', bdCfg.sound);
             state.combo = 0;
-            state.banner = 'Quái chạm tường thành! Mất 1 mạng';
+            state.missCard = e.item;
+            state.missTimer = 3.2;
+            state.edgeFlash = 1;
             if (bdCfg.lives < 999) state.lives -= 1;
             if (state.lives <= 0) {
               state.gameOver = true;
@@ -1427,7 +1582,7 @@
             <button type="button" class="mini" id="bdLobby">Cài đặt</button>
           </div>
         </div>
-        <canvas id="bdCanvas" class="mg-canvas" style="height:400px"></canvas>
+        <canvas id="bdCanvas" class="mg-canvas" style="height:430px"></canvas>
         <div class="mg-input-bar">
           <input id="mgInput" type="text" autocomplete="off" placeholder="${bdCfg.mode === 'word_to_meaning' ? 'Gõ nghĩa tiếng Việt…' : 'Gõ đáp án…'}">
           <button type="button" class="mini" id="bdHintBtn"></button>
@@ -1442,6 +1597,7 @@
           <div class="mg-modal">
             <h2>${won ? '🎉 Giữ vững bãi biển!' : '💥 Tường thành bị phá!'}</h2>
             <div>Điểm: <b>${state.score}</b> · Hạ: <b>${state.killed}/${state.targetCount}</b></div>
+            ${state.missCard ? `<div class="sub">Từ vừa trượt: <b>${state.missCard.word}</b> — ${state.missCard.meaning}</div>` : ''}
             <div class="mg-pills" style="justify-content:center;margin-top:6px">
               <button type="button" class="primary" id="bdRetry">Chơi lại</button>
               <button type="button" id="bdBackLobby">Đổi cài đặt</button>
@@ -1460,6 +1616,16 @@
 
       const inp = stage.querySelector('#mgInput');
       inp.focus();
+
+      const scheduleClearWrong = () => {
+        clearTimeout(errTimer);
+        inp.style.borderColor = '#dc2626';
+        errTimer = setTimeout(() => {
+          inp.value = '';
+          inp.style.borderColor = '';
+        }, 260);
+      };
+
       inp.addEventListener('keydown', (e) => {
         if (e.key === 'Tab') {
           e.preventDefault();
@@ -1468,27 +1634,25 @@
         }
         if (e.key === 'Enter') {
           e.preventDefault();
-          if (!shootMatch(inp.value)) {
-            clearTimeout(errTimer);
-            inp.style.borderColor = 'var(--warn)';
-            errTimer = setTimeout(() => {
-              inp.value = '';
-              inp.style.borderColor = '';
-            }, 260);
-          } else {
-            inp.value = '';
-            inp.style.borderColor = '';
-          }
+          if (!shootMatch(inp.value)) scheduleClearWrong();
+          else { inp.value = ''; inp.style.borderColor = ''; }
           return;
         }
         if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
       });
 
       inp.addEventListener('input', () => {
-        if (shootMatch(inp.value)) {
+        const val = inp.value;
+        const q = norm(val);
+        if (!q) { inp.style.borderColor = ''; return; }
+        if (shootMatch(val)) {
           inp.value = '';
           inp.style.borderColor = '';
+          return;
         }
+        const hasPrefix = state?.enemies?.some((e) => norm(e.answer).startsWith(q));
+        if (!hasPrefix) scheduleClearWrong();
+        else inp.style.borderColor = '';
       });
 
       syncHud();
