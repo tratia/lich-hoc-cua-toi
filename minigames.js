@@ -221,8 +221,11 @@
       used,
       bubbles: [makeBubble(pool, used, w, 0), makeBubble(pool, used, w, 1)],
       flash: 0,
-      catMood: 'normal',
+          catMood: 'normal',
       catTimer: 0,
+      missedItem: null,
+      missedTimer: 0,
+
       activeText: ''
     };
     if (cfg.mode === 'audio_to_word') speak(state.bubbles[0].item.word, cfg.sound);
@@ -368,6 +371,43 @@
     ctx.font = '800 14px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(state.catMood === 'sad' ? '╥ ╥' : state.catMood === 'happy' ? '^ ◡ ^' : '• ◡ •', catX, catY + 5);
+    // Bong bóng hiện lại từ vừa bỏ lỡ để nhớ
+    if (state.missedItem && state.missedTimer > 0) {
+      const m = state.missedItem;
+      const bw = Math.min(280, Math.max(150, m.word.length * 11 + 56));
+      const bh = m.ipa ? 62 : 48;
+      const bx = catX - bw / 2;
+      const by = catY - 46 - bh;
+      const alpha = Math.min(1, state.missedTimer / 0.6);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#fff9db';
+      ctx.strokeStyle = '#4a3560';
+      ctx.lineWidth = 2;
+      roundRect(ctx, bx, by, bw, bh, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#4a3560';
+      ctx.font = '800 16px Baloo 2, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(m.word, catX, by + 21);
+
+      if (m.ipa) {
+        ctx.fillStyle = '#8a769c';
+        ctx.font = '700 11px Nunito, sans-serif';
+        ctx.fillText(m.ipa, catX, by + 36);
+        ctx.fillStyle = '#4a3560';
+        ctx.font = '700 12px Nunito, sans-serif';
+        ctx.fillText(m.meaning.slice(0, 32), catX, by + 52);
+      } else {
+        ctx.fillStyle = '#4a3560';
+        ctx.font = '700 12px Nunito, sans-serif';
+        ctx.fillText(m.meaning.slice(0, 32), catX, by + 39);
+      }
+      ctx.restore();
+    }
 
     if (state.flash > 0) {
       ctx.fillStyle = `rgba(140, 224, 184, ${state.flash * 0.35})`;
@@ -403,6 +443,11 @@
         state.catTimer -= dt;
         if (state.catTimer <= 0) state.catMood = 'normal';
       }
+            if (state.missedTimer > 0) {
+        state.missedTimer -= dt;
+        if (state.missedTimer <= 0) state.missedItem = null;
+      }
+
 
       for (let i = 0; i < state.bubbles.length; i++) {
         const b = state.bubbles[i];
@@ -413,6 +458,8 @@
           state.streak = 0;
           state.catMood = 'sad';
           state.catTimer = 1.2;
+          state.missedItem = b.item;
+          state.missedTimer = 2.8;
           if (cfg.lives < 999) state.lives -= 1;
           if (state.lives <= 0) {
             state.gameOver = true;
