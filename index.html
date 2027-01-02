@@ -112,6 +112,29 @@ header svg{animation:hop 3s ease-in-out infinite;transform-origin:bottom center}
 .flip-wrap{display:flex;gap:4px;align-items:center}
 .flip-num{background:var(--ink);color:var(--card);border-radius:10px;padding:4px 8px;min-width:44px;text-align:center;font:800 24px var(--fd)}
 .timer-big{font:800 28px var(--fd);letter-spacing:1px}
+/* === UI v2: Thỏ Pastel Gọn Nhịp (dễ bấm 1 tay) === */
+:root{--radius-card:20px;--radius-btn:14px;--shadow-soft:0 6px 20px rgba(74,53,96,.08)}
+.card,.box{border-width:1.5px;border-radius:var(--radius-card);box-shadow:var(--shadow-soft)}
+button,.mini,select{min-height:42px;border-radius:var(--radius-btn)}
+#nav{scrollbar-width:none}
+#nav::-webkit-scrollbar{display:none}
+@media (min-width:920px){
+  body.ui-v2-ready main{display:grid;grid-template-columns:236px minmax(0,1fr);gap:18px;align-items:start}
+  body.ui-v2-ready header{grid-column:1 / -1;background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:14px 18px;box-shadow:var(--shadow-soft)}
+  body.ui-v2-ready #examBar{grid-column:1 / -1}
+  body.ui-v2-ready #nav{position:sticky;top:14px;display:flex;flex-direction:column;gap:6px;background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:12px;box-shadow:var(--shadow-soft);overflow:visible}
+  body.ui-v2-ready #nav button{width:100%;justify-content:flex-start;text-align:left}
+  body.ui-v2-ready #view{min-width:0}
+}
+@media (max-width:640px){
+  body{padding-bottom:84px}
+  .zen-bar{display:flex;overflow-x:auto;flex-wrap:nowrap;gap:6px;padding-bottom:4px}
+  #nav{position:fixed;left:10px;right:10px;bottom:10px;z-index:40;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:8px;background:var(--card);border:1.5px solid var(--line);border-radius:20px;box-shadow:0 10px 28px rgba(0,0,0,.16)}
+  #nav button{flex:0 0 auto;min-height:44px;padding:8px 12px;font-size:13px}
+  #examBar{flex-wrap:wrap;gap:8px}
+  #openVocabBtn{width:100%;margin-left:0!important}
+  .vc-grid2{grid-template-columns:1fr}
+}
 
 </style>
 
@@ -1175,6 +1198,9 @@ onAuthStateChanged(auth, async (user) => {
 document.body.appendChild(sAuth);
 </script>
 <script src="vocab.js"></script>
+<script>
+document.body.classList.add('ui-v2-ready');
+</script>
 <script>
 document.addEventListener('click', (e) => {
   if (e.target?.closest('#openVocabBtn') && typeof goTo === 'function') goTo('vocab');
