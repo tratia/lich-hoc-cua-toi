@@ -972,4 +972,252 @@
       hostEl = null;
     }
   };
+    function createSimpleStage(el, titleText, onBackToLobby) {
+    injectStyle();
+    const shell = document.createElement('div');
+    shell.className = 'mg-shell';
+
+    const top = document.createElement('div');
+    top.className = 'mg-top';
+    top.innerHTML = `<b>${titleText}</b>`;
+    const actions = document.createElement('div');
+    actions.className = 'mg-pills';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'mini';
+    back.textContent = '↻ Ván mới';
+    back.onclick = onBackToLobby;
+    actions.appendChild(back);
+    top.appendChild(actions);
+
+    const stage = document.createElement('div');
+    stage.className = 'mg-stage';
+
+    const hud = document.createElement('div');
+    hud.className = 'mg-hud';
+    const stats = document.createElement('div');
+    stats.id = 'mgHudStats';
+    stats.className = 'mg-hud-stats';
+    hud.appendChild(stats);
+    stage.appendChild(hud);
+
+    const body = document.createElement('div');
+    body.style.cssText = 'padding:18px;display:flex;flex-direction:column;gap:14px;min-height:360px;justify-content:center';
+    stage.appendChild(body);
+
+    shell.append(top, stage);
+    el.replaceChildren(shell);
+    attachBgButton(shell);
+    applyThemeNow();
+    return { shell, stats, body };
+  }
+
+  // === 1. THỦ THÀNH BÃI BIỂN ===
+  window.BeachDefenseGame = (() => {
+    let timer = 0, host = null, s = null;
+    const stop = () => { if (timer) { clearInterval(timer); timer = 0; } };
+
+    function render() {
+      if (!host || !s) return;
+      const { stats, body } = createSimpleStage(host, '🏰 Thủ thành bãi biển', start);
+      stats.textContent = `❤️ Máu: ${s.hp}/3 · 💀 Hạ: ${s.kills} · ⭐ Điểm: ${s.score}`;
+
+      if (s.over) {
+        body.innerHTML = `<div class="mg-modal" style="margin:auto"><h2>${s.hp > 0 ? '🎉 Giữ vững thành!' : '💥 Thành bị phá!'}</h2><div>Điểm: <b>${s.score}</b> · Hạ: <b>${s.kills}</b></div><button type="button" class="primary" id="bdRetry">Chơi lại</button></div>`;
+        body.querySelector('#bdRetry').onclick = start;
+        return;
+      }
+
+      const pct = Math.max(0, Math.min(100, (s.dist / 100) * 100));
+      body.innerHTML = `
+        <div style="font-weight:800;font-size:18px;text-align:center">Nghĩa: ${s.cur.meaning} <span class="sub">${s.cur.ipa || ''}</span></div>
+        <div style="height:26px;border-radius:999px;background:rgba(74,53,96,.12);overflow:hidden;border:1.5px solid var(--line);position:relative">
+          <div style="width:${pct}%;height:100%;background:#e08a3c;transition:width .18s"></div>
+        </div>
+        <div class="sub" style="text-align:center">Quái tiến tới tường thành: ${Math.round(pct)}% · Gợi ý chữ đầu: <b>${s.cur.word[0].toUpperCase()}</b></div>
+        <div class="mg-input-bar" style="border:none;padding:0">
+          <input id="mgInput" type="text" autocomplete="off" placeholder="Gõ từ tiếng Anh để bắn…">
+        </div>
+      `;
+      const inp = body.querySelector('#mgInput');
+      inp.focus();
+      inp.addEventListener('keydown', (e) => {
+        if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
+        if (e.key === 'Enter') {
+          if (norm(inp.value) === norm(s.cur.word)) {
+            s.kills += 1;
+            s.score += 15;
+            s.dist = 0;
+            s.cur = pickWord(s.pool, s.used);
+            beep('hit', true);
+            render();
+          } else {
+            inp.value = '';
+          }
+        }
+      });
+    }
+
+    function start() {
+      stop();
+      const pool = flattenPool(true);
+      s = { pool, used: new Set(), hp: 3, kills: 0, score: 0, dist: 0, over: false, cur: null };
+      s.cur = pickWord(pool, s.used);
+      render();
+      timer = setInterval(() => {
+        if (!s || s.over) return;
+        s.dist += 4.5;
+        if (s.dist >= 100) {
+          s.hp -= 1;
+          s.dist = 0;
+          beep('miss', true);
+          s.cur = pickWord(s.pool, s.used);
+          if (s.hp <= 0) { s.over = true; stop(); }
+          render();
+        } else {
+          const bar = host?.querySelector('[style*="width:"]');
+          if (bar) bar.style.width = `${s.dist}%`;
+        }
+      }, 350);
+    }
+
+    return { mount(el) { host = el; start(); }, unmount() { stop(); s = null; host = null; } };
+  })();
+
+  // === 2. ĐUA BÓNG MA ===
+  window.GhostRacingGame = (() => {
+    let timer = 0, host = null, s = null;
+    const stop = () => { if (timer) { clearInterval(timer); timer = 0; } };
+
+    function makeQuestion(pool) {
+      const target = pool[Math.floor(Math.random() * pool.length)];
+      const opts = [target];
+      const guard = new Set([target.word]);
+      while (opts.length < 4 && pool.length >= 4) {
+        const cand = pool[Math.floor(Math.random() * pool.length)];
+        if (!guard.has(cand.word)) { guard.add(cand.word); opts.push(cand); }
+      }
+      opts.sort(() => Math.random() - 0.5);
+      return { target, opts };
+    }
+
+    function render() {
+      if (!host || !s) return;
+      const { stats, body } = createSimpleStage(host, '🏎️ Đua bóng ma', start);
+      stats.textContent = `⏱️ ${s.left}s · 🚗 Khoảng cách: ${s.gap}m · ⭐ Điểm: ${s.score}`;
+
+      if (s.left <= 0) {
+        body.innerHTML = `<div class="mg-modal" style="margin:auto"><h2>${s.gap >= 0 ? '🏆 Vượt bóng ma!' : '👻 Bóng ma bắt kịp!'}</h2><div>Điểm: <b>${s.score}</b> · Chênh lệch: <b>${s.gap}m</b></div><button type="button" class="primary" id="grRetry">Đua lại</button></div>`;
+        body.querySelector('#grRetry').onclick = start;
+        return;
+      }
+
+      body.innerHTML = `
+        <div style="text-align:center">
+          <div class="sub">Chọn đúng nghĩa tiếng Việt để tăng tốc</div>
+          <div style="font-size:28px;font-weight:800;margin-top:4px">${s.q.target.word}</div>
+          <div class="sub">${s.q.target.ipa || ''}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+          ${s.q.opts.map((o, i) => `<button type="button" class="mg-mode-btn" data-ans="${encodeURIComponent(o.meaning)}"><b>${i + 1}.</b> ${o.meaning}</button>`).join('')}
+        </div>
+      `;
+      body.querySelectorAll('[data-ans]').forEach((btn) => {
+        btn.onclick = () => {
+          const picked = decodeURIComponent(btn.dataset.ans);
+          if (picked === s.q.target.meaning) {
+            s.score += 12;
+            s.gap += 15;
+            beep('hit', true);
+          } else {
+            s.gap -= 10;
+            beep('miss', true);
+          }
+          s.q = makeQuestion(s.pool);
+          render();
+        };
+      });
+    }
+
+    function start() {
+      stop();
+      const pool = flattenPool(true);
+      s = { pool, left: 45, gap: 0, score: 0, q: makeQuestion(pool) };
+      render();
+      timer = setInterval(() => {
+        if (!s) return;
+        s.left -= 1;
+        if (s.left <= 0) { s.left = 0; stop(); }
+        render();
+      }, 1000);
+    }
+
+    return { mount(el) { host = el; start(); }, unmount() { stop(); s = null; host = null; } };
+  })();
+
+  // === 3. NỐI CHỮ ===
+  window.WordLinkGame = (() => {
+    let host = null, s = null;
+
+    function findNextBotWord(pool, lastChar, used) {
+      const match = pool.find((x) => !used.has(norm(x.word)) && norm(x.word).startsWith(lastChar));
+      return match || null;
+    }
+
+    function render() {
+      if (!host || !s) return;
+      const { stats, body } = createSimpleStage(host, '🔗 Nối chữ', start);
+      stats.textContent = `🔗 Chuỗi: ${s.chain} · ⭐ Điểm: ${s.score}`;
+
+      const lastChar = norm(s.currentWord).slice(-1);
+      body.innerHTML = `
+        <div style="text-align:center">
+          <div class="sub">Từ hiện tại — nối chữ cái cuối <b>"${lastChar.toUpperCase()}"</b></div>
+          <div style="font-size:30px;font-weight:800;margin:6px 0">${s.currentWord}</div>
+          <div class="sub">${s.msg || 'Gõ từ tiếng Anh bắt đầu bằng chữ cái trên rồi bấm Enter.'}</div>
+        </div>
+        <div class="mg-input-bar" style="border:none;padding:0">
+          <input id="mgInput" type="text" autocomplete="off" placeholder="Nhập từ bắt đầu bằng ${lastChar.toUpperCase()}…">
+        </div>
+        <div class="sub" style="text-align:center">Đã dùng: ${[...s.used].slice(-8).join(' → ')}</div>
+      `;
+      const inp = body.querySelector('#mgInput');
+      inp.focus();
+      inp.addEventListener('keydown', (e) => {
+        if (e.key.length === 1 || e.key === 'Backspace') playKeySound();
+        if (e.key !== 'Enter') return;
+        const ans = norm(inp.value);
+        if (!ans) return;
+        if (!ans.startsWith(lastChar)) { s.msg = `Cần bắt đầu bằng "${lastChar.toUpperCase()}"!`; beep('miss', true); render(); return; }
+        if (s.used.has(ans)) { s.msg = 'Từ này đã dùng rồi!'; beep('miss', true); render(); return; }
+
+        s.used.add(ans);
+        s.chain += 1;
+        s.score += 10;
+        beep('hit', true);
+
+        const bot = findNextBotWord(s.pool, ans.slice(-1), s.used);
+        if (bot) {
+          s.used.add(norm(bot.word));
+          s.currentWord = bot.word;
+          s.msg = `Bạn nối "${ans}" → Máy nối "${bot.word}".`;
+        } else {
+          s.currentWord = ans;
+          s.msg = `Bạn nối "${ans}" — Máy hết từ để nối, bạn thắng lượt!`;
+          s.score += 20;
+        }
+        render();
+      });
+    }
+
+    function start() {
+      const pool = flattenPool(true);
+      const startItem = pool[Math.floor(Math.random() * pool.length)];
+      s = { pool, used: new Set([norm(startItem.word)]), currentWord: startItem.word, chain: 0, score: 0, msg: '' };
+      render();
+    }
+
+    return { mount(el) { host = el; start(); }, unmount() { s = null; host = null; } };
+  })();
+
 })();
