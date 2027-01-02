@@ -1753,11 +1753,11 @@
       { id: 'nitro',  label: '100 WPM', color: '#090d16', glow: '#f59e0b', reqWpm: 100 }
     ];
 
-    const RIVALS = [
-      { id: 'me',     label: 'Kỷ lục của bạn', wpm: 0 },
-      { id: 'nyan20', label: 'Nyan 20',        wpm: 20 },
-      { id: 'nyan35', label: 'Nyan 35',        wpm: 35 },
-      { id: 'nyan50', label: 'Nyan 50',        wpm: 50 }
+      const RIVALS = [
+      { id: 'me',    label: 'Kỷ lục của bạn', wpm: 0 },
+      { id: 'bot20', label: 'Bóng ma 20',     wpm: 20 },
+      { id: 'bot35', label: 'Bóng ma 35',     wpm: 35 },
+      { id: 'bot50', label: 'Bóng ma 50',     wpm: 50 }
     ];
 
     const cfg = {
