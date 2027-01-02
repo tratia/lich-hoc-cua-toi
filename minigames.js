@@ -1006,6 +1006,4 @@
     document.querySelector('.mg-shell')?._mgBgObs?.disconnect();
     origUnmount();
   };
-
-})();
 })();
