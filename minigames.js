@@ -1720,75 +1720,600 @@
     };
   })();
 
-  // === 2. ĐUA BÓNG MA ===
+  // === 2. ĐUA BÓNG MA (SẢNH 8 ĐƯỜNG ĐUA + BÓNG MA NYAN + GÕ TRỰC TIẾP + KỶ LỤC) ===
   window.GhostRacingGame = (() => {
-    let timer = 0, host = null, s = null;
-    const stop = () => { if (timer) { clearInterval(timer); timer = 0; } };
+    const esc = (v) => String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 
-    function makeQuestion(pool) {
-      const target = pool[Math.floor(Math.random() * pool.length)];
-      const opts = [target];
-      const guard = new Set([target.word]);
-      while (opts.length < 4 && pool.length >= 4) {
-        const cand = pool[Math.floor(Math.random() * pool.length)];
-        if (!guard.has(cand.word)) { guard.add(cand.word); opts.push(cand); }
+    const TRACKS = [
+      { id: 'city',     name: 'Đường Đua Thành Phố',   src: 'city_circuit.webp',          sky: '#6ec4eb' },
+      { id: 'coastal',  name: 'Hoàng Hôn Ven Biển',     src: 'coastal_sunset.webp',        sky: '#f4a261' },
+      { id: 'hoian',    name: 'Phố Cổ Hội An',         src: 'hoi_an_lantern_night.webp',  sky: '#1e293b' },
+      { id: 'danang',   name: 'Cầu Rồng Đà Nẵng',      src: 'da_nang_dragon_bridge.webp', sky: '#0f172a' },
+      { id: 'saigon',   name: 'Đại Lộ Sài Gòn',        src: 'saigon_skyline.webp',        sky: '#f6bd60' },
+      { id: 'halong',   name: 'Vịnh Hạ Long',          src: 'ha_long_bay.webp',           sky: '#4ea8de' },
+      { id: 'mapileng', name: 'Đèo Mã Pí Lèng',        src: 'ma_pi_leng_pass.webp',       sky: '#52796f' },
+      { id: 'bana',     name: 'Cầu Vàng Bà Nà',        src: 'ba_na_golden_bridge.webp',   sky: '#72efdd' }
+    ];
+
+    const CARS = [
+      { id: 'violet', label: 'Tím',     color: '#7c3aed', glow: '#c4b5fd', reqWpm: 0 },
+      { id: 'silver', label: '20 WPM',  color: '#94a3b8', glow: '#e2e8f0', reqWpm: 20 },
+      { id: 'slate',  label: '30 WPM',  color: '#475569', glow: '#94a3b8', reqWpm: 30 },
+      { id: 'white',  label: '35 WPM',  color: '#cbd5e1', glow: '#f8fafc', reqWpm: 35 },
+      { id: 'alloy',  label: '45 WPM',  color: '#64748b', glow: '#cbd5e1', reqWpm: 45 },
+      { id: 'carbon', label: '60 WPM',  color: '#334155', glow: '#64748b', reqWpm: 60 },
+      { id: 'obsid',  label: '70 WPM',  color: '#1e293b', glow: '#475569', reqWpm: 70 },
+      { id: 'apex',   label: '80 WPM',  color: '#0f172a', glow: '#38bdf8', reqWpm: 80 },
+      { id: 'turbo',  label: '90 WPM',  color: '#111827', glow: '#a855f7', reqWpm: 90 },
+      { id: 'nitro',  label: '100 WPM', color: '#090d16', glow: '#f59e0b', reqWpm: 100 }
+    ];
+
+    const RIVALS = [
+      { id: 'me',     label: 'Kỷ lục của bạn', wpm: 0 },
+      { id: 'nyan20', label: 'Nyan 20',        wpm: 20 },
+      { id: 'nyan35', label: 'Nyan 35',        wpm: 35 },
+      { id: 'nyan50', label: 'Nyan 50',        wpm: 50 }
+    ];
+
+    const cfg = {
+      track: 'saigon',
+      car: 'violet',
+      count: 10,
+      rival: 'nyan20',
+      showMeaning: true,
+      sound: true,
+      keySound: true,
+      autoSpeak: true
+    };
+
+    const trackImgs = {};
+    for (const t of TRACKS) {
+      const im = new Image();
+      im.src = t.src;
+      im.onload = () => {
+        trackImgs[t.id] = im;
+        if (host && (!state || (!state.running && !state.finished))) {
+          drawTrack(host.querySelector('#grCanvas'));
+        }
+      };
+    }
+
+    const REC_KEY = 'mg_ghost_records_v1';
+    function loadRecords() {
+      try { return JSON.parse(localStorage.getItem(REC_KEY) || '{}'); }
+      catch { return {}; }
+    }
+    function saveRecord(count, wpm, acc) {
+      const recs = loadRecords();
+      const prev = recs[count];
+      if (!prev || wpm > prev.wpm) {
+        recs[count] = { wpm, acc, at: Date.now() };
+        try { localStorage.setItem(REC_KEY, JSON.stringify(recs)); } catch {}
+        return true;
       }
-      opts.sort(() => Math.random() - 0.5);
-      return { target, opts };
+      return false;
+    }
+
+    let host = null;
+    let state = null;
+    let rafId = 0;
+    let lastTs = 0;
+    let keyHandler = null;
+
+    function stopLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTs = 0;
+    }
+
+    function detachKeys() {
+      if (keyHandler) {
+        window.removeEventListener('keydown', keyHandler);
+        keyHandler = null;
+      }
+    }
+
+    function getDeckLabel(pool) {
+      const first = pool[0];
+      return first?.deckName ? `Lấy từ bộ "${first.deckName}"` : 'Lấy từ bộ từ vựng đang học';
+    }
+
+    function buildWords(count) {
+      const raw = flattenPool(true);
+      const source = raw.length ? raw : [
+        { word: 'keep on doing something', ipa: '/kiːp ɒn ˈduː.ɪŋ ˈsʌm.θɪŋ/', meaning: 'cứ tiếp tục làm gì', deckName: 'Mặc định' },
+        { word: 'back out', ipa: '/bæk aʊt/', meaning: 'rút lui, nuốt lời', deckName: 'Mặc định' },
+        { word: 'kick off', ipa: '/kɪk ɒf/', meaning: 'khởi động, bắt đầu', deckName: 'Mặc định' }
+      ];
+      const out = [];
+      const used = new Set();
+      for (let i = 0; i < count; i++) {
+        const item = pickWord(source, used);
+        out.push({
+          ...item,
+          word: String(item.word || '').trim(),
+          meaning: String(item.meaning || '').trim(),
+          ipa: String(item.ipa || '').trim()
+        });
+      }
+      return { words: out, label: getDeckLabel(source) };
+    }
+
+    function startRace() {
+      stopLoop();
+      detachKeys();
+      const recs = loadRecords();
+      const { words } = buildWords(cfg.count);
+      const bestRec = recs[cfg.count];
+      const rivalObj = RIVALS.find((r) => r.id === cfg.rival) || RIVALS[1];
+      const ghostWpm = cfg.rival === 'me' ? (bestRec?.wpm || 20) : rivalObj.wpm;
+
+      state = {
+        running: true,
+        finished: false,
+        words,
+        wordIdx: 0,
+        charIdx: 0,
+        typedChars: 0,
+        correctChars: 0,
+        wrongChars: 0,
+        errorText: '',
+        startTime: performance.now(),
+        endTime: 0,
+        playerProg: 0,
+        ghostProg: 0,
+        ghostWpm,
+        ghostLabel: cfg.rival === 'me' ? 'Bóng ma của bạn' : rivalObj.label,
+        isNewBest: false,
+        won: false
+      };
+
+      if (cfg.autoSpeak) speak(words[0].word, cfg.sound);
+      render();
+
+      keyHandler = (e) => {
+        if (!state || !state.running || state.finished) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          stopLoop();
+          detachKeys();
+          state = null;
+          render();
+          return;
+        }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key.length !== 1) return;
+
+        const cur = state.words[state.wordIdx];
+        if (!cur) return;
+        const expected = cur.word[state.charIdx] || '';
+        const ch = e.key;
+
+        if (cfg.keySound) playKeySound();
+
+        const match = expected === ' '
+          ? ch === ' '
+          : ch.toLowerCase() === expected.toLowerCase();
+
+        state.typedChars += 1;
+        if (match) {
+          state.correctChars += 1;
+          state.charIdx += 1;
+          state.errorText = '';
+          beep('hit', cfg.sound);
+
+          if (state.charIdx >= cur.word.length) {
+            markCardSrs(cur, true);
+            state.wordIdx += 1;
+            state.charIdx = 0;
+            if (state.wordIdx >= state.words.length) {
+              finishRace(true);
+              return;
+            }
+            if (cfg.autoSpeak) speak(state.words[state.wordIdx].word, cfg.sound);
+          }
+          syncWordsPanel();
+        } else {
+          state.wrongChars += 1;
+          state.errorText = `× Sai chữ cái · cần "${expected === ' ' ? 'Space' : expected}"`;
+          beep('miss', cfg.sound);
+          syncWordsPanel();
+        }
+      };
+
+      window.addEventListener('keydown', keyHandler);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function finishRace(playerFinished) {
+      if (!state || state.finished) return;
+      state.finished = true;
+      state.running = false;
+      state.endTime = performance.now();
+      stopLoop();
+      detachKeys();
+
+      const elapsedMin = Math.max(0.05, (state.endTime - state.startTime) / 60000);
+      const wpm = Math.round((state.correctChars / 5) / elapsedMin);
+      const acc = state.typedChars ? Math.round((state.correctChars / state.typedChars) * 100) : 100;
+      const won = playerFinished ? (state.playerProg >= state.ghostProg) : false;
+      const isNewBest = playerFinished ? saveRecord(cfg.count, wpm, acc) : false;
+
+      state.finalWpm = wpm;
+      state.finalAcc = acc;
+      state.won = won;
+      state.isNewBest = isNewBest;
+      render();
+    }
+
+    function loop(ts) {
+      if (!state || !state.running) return;
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.06, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      const totalChars = Math.max(1, state.words.reduce((s, w) => s + w.word.length + 1, 0));
+      const doneChars = state.words.slice(0, state.wordIdx).reduce((s, w) => s + w.word.length + 1, 0) + state.charIdx;
+      const targetProg = Math.min(1, doneChars / totalChars);
+      state.playerProg += (targetProg - state.playerProg) * Math.min(1, dt * 10);
+
+      const ghostCps = (state.ghostWpm * 5) / 60;
+      state.ghostProg = Math.min(1, state.ghostProg + (ghostCps * dt) / totalChars);
+
+      drawTrack(host?.querySelector('#grCanvas'));
+      syncSpeedBadges();
+
+      if (state.ghostProg >= 1 && state.wordIdx < state.words.length) {
+        finishRace(false);
+        return;
+      }
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function syncSpeedBadges() {
+      if (!state || !host) return;
+      const elapsedMin = Math.max(0.05, (performance.now() - state.startTime) / 60000);
+      const curWpm = Math.round((state.correctChars / 5) / elapsedMin);
+      const pEl = host.querySelector('#grPlayerWpm');
+      const gEl = host.querySelector('#grGhostWpm');
+      if (pEl) pEl.textContent = `${curWpm} WPM`;
+      if (gEl) gEl.textContent = `${state.ghostWpm} WPM`;
+    }
+
+    function drawCar(ctx, x, y, carObj, isGhost, label) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (isGhost) {
+        ctx.globalAlpha = 0.62;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 14;
+      }
+
+      ctx.fillStyle = isGhost ? '#38bdf8' : carObj.color;
+      ctx.beginPath();
+      ctx.moveTo(-36, 8);
+      ctx.lineTo(-28, -6);
+      ctx.lineTo(-8, -14);
+      ctx.lineTo(18, -14);
+      ctx.lineTo(34, -3);
+      ctx.lineTo(40, 6);
+      ctx.lineTo(40, 13);
+      ctx.lineTo(-36, 13);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = isGhost ? '#e0f2fe' : '#1e293b';
+      ctx.beginPath();
+      ctx.moveTo(-6, -11);
+      ctx.lineTo(15, -11);
+      ctx.lineTo(24, -3);
+      ctx.lineTo(-12, -3);
+      ctx.closePath();
+      ctx.fill();
+
+      for (const wx of [-21, 23]) {
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(wx, 13, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.arc(wx, 13, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(15,23,42,0.85)';
+      roundRect(ctx, -26, -34, 52, 17, 5);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '700 10px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, 0, -22);
+
+      ctx.restore();
+    }
+
+    function drawTrack(canvas) {
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || 900;
+      const h = canvas.clientHeight || 225;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const tr = TRACKS.find((t) => t.id === cfg.track) || TRACKS[4];
+      const img = trackImgs[tr.id];
+      if (img && img.complete && img.naturalWidth) {
+        ctx.drawImage(img, 0, 0, w, h);
+      } else {
+        ctx.fillStyle = tr.sky;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, h * 0.52, w, h * 0.48);
+      }
+
+      const pProg = state ? state.playerProg : 0;
+      const gProg = state ? state.ghostProg : 0;
+      const startX = 95;
+      const endX = w - 115;
+      const carObj = CARS.find((c) => c.id === cfg.car) || CARS[0];
+
+      drawCar(ctx, startX + (endX - startX) * pProg, h * 0.68, carObj, false, 'Bạn');
+      drawCar(ctx, startX + (endX - startX) * gProg, h * 0.84, carObj, true, state?.ghostLabel || 'Nyan');
+
+      ctx.restore();
+    }
+
+    function syncWordsPanel() {
+      if (!state || !host) return;
+      const box = host.querySelector('#grWordsBox');
+      const cur = state.words[state.wordIdx];
+      if (!box || !cur) return;
+
+      const htmlWords = state.words.map((w, idx) => {
+        const isCur = idx === state.wordIdx;
+        const isDone = idx < state.wordIdx;
+        const ipaPart = w.ipa ? `<span class="gr-ipa">${esc(w.ipa)}</span>` : '';
+        if (!isCur) {
+          return `<span class="gr-w ${isDone ? 'done' : ''}">${ipaPart}<span>${esc(w.word)}</span></span>`;
+        }
+        const typed = esc(w.word.slice(0, state.charIdx));
+        const rem = esc(w.word.slice(state.charIdx));
+        return `<span class="gr-w active">${ipaPart}<span><u class="gr-ok">${typed}</u><span class="gr-rem">${rem}</span></span></span>`;
+      }).join(' ');
+
+      const acc = state.typedChars ? Math.round((state.correctChars / state.typedChars) * 100) : 100;
+
+      box.innerHTML = `
+        <div class="gr-words">${htmlWords}</div>
+        ${cfg.showMeaning ? `
+          <div class="gr-meaning-bar">
+            <button type="button" class="mini" id="grSpeakCur" style="border-radius:999px;width:30px;height:30px;padding:0">🔊</button>
+            <b>${esc(cur.word)}</b>
+            <span class="sub">${esc(cur.meaning)}</span>
+          </div>
+        ` : ''}
+        <div class="gr-foot">
+          ${state.errorText ? `<div class="gr-err">${esc(state.errorText)}</div>` : '<div></div>'}
+          <div class="gr-acc">◎ Chính xác ${acc}%</div>
+        </div>
+      `;
+
+      box.querySelector('#grSpeakCur')?.addEventListener('click', () => speak(cur.word, true));
+    }
+
+    function ensureStyle() {
+      if (document.getElementById('grStyle')) return;
+      const st = document.createElement('style');
+      st.id = 'grStyle';
+      st.textContent = `
+        .gr-lobby{background:#fffdf7;border:1.5px solid #e7decb;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:16px}
+        .gr-tracks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+        .gr-track-card{border:2px solid transparent;border-radius:14px;overflow:hidden;background:#f7f1e3;cursor:pointer;text-align:left;padding:0}
+        .gr-track-card.active{border-color:#f59e0b;box-shadow:0 0 0 2px rgba(245,158,11,.25)}
+        .gr-track-card img{width:100%;height:64px;object-fit:cover;display:block}
+        .gr-track-card span{display:block;padding:6px 10px;font-weight:800;font-size:13px;color:#2d2238}
+        .gr-cars{display:flex;flex-wrap:wrap;gap:8px}
+        .gr-car-btn{border:1.5px solid #e2d8c5;background:#fff;border-radius:12px;padding:6px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;min-width:66px;font-size:11px;font-weight:800}
+        .gr-car-btn.active{border-color:#f59e0b;background:#fff8eb}
+        .gr-car-swatch{width:40px;height:16px;border-radius:999px;margin-bottom:3px}
+        .gr-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+        .gr-lbl{width:88px;font-weight:800;color:#5c4d66;font-size:14px}
+        .gr-toggle{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:13px;cursor:pointer}
+        .gr-toggle input{accent-color:#4d7c0f;width:18px;height:18px}
+        .gr-stage{display:flex;flex-direction:column;gap:12px}
+        .gr-top{display:flex;justify-content:space-between;align-items:center;font-weight:800}
+        .gr-canvas-wrap{position:relative;border-radius:18px;overflow:hidden;border:1.5px solid #e2d8c5}
+        .gr-canvas{width:100%;height:225px;display:block}
+        .gr-speeds{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px}
+        .gr-speeds span{background:rgba(15,23,42,.82);color:#fff;font-weight:800;font-size:12px;padding:4px 10px;border-radius:8px}
+        .gr-panel{background:#fffdf7;border:1.5px solid #e7decb;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:16px}
+        .gr-words{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;line-height:1.35}
+        .gr-w{display:inline-flex;flex-direction:column;font-size:24px;font-weight:800;color:#64748b}
+        .gr-w.done{color:#94a3b8}
+        .gr-w.active{color:#0f172a;border-bottom:3px solid #f59e0b;padding-bottom:2px}
+        .gr-ipa{font-size:11px;font-weight:700;color:#94a3b8;line-height:1.1}
+        .gr-ok{text-decoration:none;color:#16a34a}
+        .gr-meaning-bar{display:inline-flex;align-items:center;gap:10px;background:#fbf4e4;border-radius:999px;padding:6px 16px;align-self:center;font-size:14px}
+        .gr-foot{display:flex;justify-content:space-between;align-items:center;gap:10px}
+        .gr-err{background:#ffe4e6;color:#be123c;font-weight:800;font-size:13px;padding:7px 14px;border-radius:999px}
+        .gr-acc{background:#f1f5f9;color:#334155;font-weight:800;font-size:13px;padding:7px 14px;border-radius:999px;margin-left:auto}
+        @media (max-width:720px){.gr-tracks{grid-template-columns:1fr 1fr}.gr-w{font-size:19px}}
+      `;
+      document.head.appendChild(st);
+    }
+
+    function renderLobby(shell) {
+      const sample = buildWords(cfg.count);
+      const recs = loadRecords();
+      const curCar = CARS.find((c) => c.id === cfg.car) || CARS[0];
+      const hasMyRec = Boolean(recs[cfg.count]);
+
+      const card = document.createElement('div');
+      card.className = 'gr-lobby';
+      card.innerHTML = `
+        <div style="display:flex;gap:14px;align-items:center">
+          <div style="width:54px;height:36px;border-radius:10px;background:${curCar.color};box-shadow:0 0 0 3px ${curCar.glow}44"></div>
+          <div>
+            <h2 style="margin:0">Đua bóng ma</h2>
+            <div class="sub">Gõ từ đang học để xe chạy. Thắng bóng ma kỷ lục của chính bạn.</div>
+          </div>
+        </div>
+
+        <div class="gr-row" style="align-items:flex-start">
+          <span class="gr-lbl">Đường đua</span>
+          <div class="gr-tracks" style="flex:1">
+            ${TRACKS.map((t) => `
+              <button type="button" class="gr-track-card ${cfg.track === t.id ? 'active' : ''}" data-track="${t.id}">
+                <img src="${t.src}" alt="${esc(t.name)}" onerror="this.style.background='${t.sky}'">
+                <span>${esc(t.name)}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="gr-row">
+          <span class="gr-lbl">Xe</span>
+          <div class="gr-cars">
+            ${CARS.map((c) => `
+              <button type="button" class="gr-car-btn ${cfg.car === c.id ? 'active' : ''}" data-car="${c.id}">
+                <span class="gr-car-swatch" style="background:${c.color}"></span>
+                <span>${esc(c.label)}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="gr-row">
+          <span class="gr-lbl">Số từ</span>
+          <div class="mg-pills">
+            ${[10, 20, 30].map((n) => `<button type="button" class="mg-pill ${cfg.count === n ? 'active' : ''}" data-cnt="${n}">${n}</button>`).join('')}
+            <span class="sub">${esc(sample.label)}</span>
+          </div>
+        </div>
+
+        <div class="gr-row">
+          <span class="gr-lbl">Đối thủ</span>
+          <div class="mg-pills">
+            ${RIVALS.map((r) => {
+              const disabled = r.id === 'me' && !hasMyRec;
+              return `<button type="button" class="mg-pill ${cfg.rival === r.id ? 'active' : ''}" data-riv="${r.id}" ${disabled ? 'disabled style="opacity:.45"' : ''}>${esc(r.label)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+        ${!hasMyRec ? `<div class="sub" style="margin-left:100px;color:#b45309;font-weight:700">Chưa có kỷ lục ${cfg.count} từ: đua với Nyan trước</div>` : ''}
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-top:4px">
+          <div class="mg-pills">
+            <label class="gr-toggle"><input type="checkbox" id="grMeaning" ${cfg.showMeaning ? 'checked' : ''}> Hiện nghĩa</label>
+            <label class="gr-toggle"><input type="checkbox" id="grSound" ${cfg.sound ? 'checked' : ''}> Âm thanh</label>
+            <label class="gr-toggle"><input type="checkbox" id="grKey" ${cfg.keySound ? 'checked' : ''}> Tiếng máy</label>
+            <label class="gr-toggle"><input type="checkbox" id="grSpeak" ${cfg.autoSpeak ? 'checked' : ''}> Đọc từ</label>
+          </div>
+          <button type="button" class="mg-play-btn" id="grPlay" style="width:auto;padding:12px 32px">▶ Chơi</button>
+        </div>
+      `;
+
+      card.querySelectorAll('[data-track]').forEach((b) => { b.onclick = () => { cfg.track = b.dataset.track; render(); }; });
+      card.querySelectorAll('[data-car]').forEach((b) => { b.onclick = () => { cfg.car = b.dataset.car; render(); }; });
+      card.querySelectorAll('[data-cnt]').forEach((b) => { b.onclick = () => { cfg.count = Number(b.dataset.cnt); render(); }; });
+      card.querySelectorAll('[data-riv]').forEach((b) => { b.onclick = () => { cfg.rival = b.dataset.riv; render(); }; });
+
+      card.querySelector('#grMeaning').onchange = (e) => { cfg.showMeaning = e.target.checked; };
+      card.querySelector('#grSound').onchange = (e) => { cfg.sound = e.target.checked; };
+      card.querySelector('#grKey').onchange = (e) => { cfg.keySound = e.target.checked; };
+      card.querySelector('#grSpeak').onchange = (e) => { cfg.autoSpeak = e.target.checked; };
+      card.querySelector('#grPlay').onclick = startRace;
+
+      shell.replaceChildren(card);
+    }
+
+    function renderRace(shell) {
+      const tr = TRACKS.find((t) => t.id === cfg.track) || TRACKS[4];
+      const stage = document.createElement('div');
+      stage.className = 'gr-stage';
+      stage.innerHTML = `
+        <div class="gr-top">
+          <span>${esc(tr.name)}</span>
+          <div class="mg-pills">
+            <button type="button" class="mini" id="grMute">${cfg.sound ? '🔊' : '🔇'}</button>
+            <button type="button" class="mini" id="grQuit">Esc để dừng</button>
+          </div>
+        </div>
+        <div class="gr-canvas-wrap">
+          <canvas id="grCanvas" class="gr-canvas"></canvas>
+          <div class="gr-speeds">
+            <span id="grPlayerWpm">0 WPM</span>
+            <span id="grGhostWpm">${state.ghostWpm} WPM</span>
+          </div>
+        </div>
+        <div class="gr-panel" id="grWordsBox"></div>
+      `;
+
+      if (state.finished) {
+        const modal = document.createElement('div');
+        modal.className = 'mg-overlay';
+        modal.innerHTML = `
+          <div class="mg-modal">
+            <h2>${state.won ? '🏆 Về đích thắng bóng ma!' : '👻 Bóng ma về trước!'}</h2>
+            <div>Tốc độ: <b>${state.finalWpm} WPM</b> · Chính xác: <b>${state.finalAcc}%</b></div>
+            ${state.isNewBest ? '<div style="color:#15803d;font-weight:800">★ Kỷ lục mới đã được lưu!</div>' : ''}
+            <div class="mg-pills" style="justify-content:center;margin-top:8px">
+              <button type="button" class="primary" id="grRetry">Đua lại</button>
+              <button type="button" id="grLobby">Đổi đường đua</button>
+            </div>
+          </div>
+        `;
+        stage.appendChild(modal);
+        modal.querySelector('#grRetry').onclick = startRace;
+        modal.querySelector('#grLobby').onclick = () => { state = null; render(); };
+      }
+
+      shell.replaceChildren(stage);
+      stage.querySelector('#grMute').onclick = () => { cfg.sound = !cfg.sound; render(); };
+      stage.querySelector('#grQuit').onclick = () => { stopLoop(); detachKeys(); state = null; render(); };
+
+      syncWordsPanel();
+      syncSpeedBadges();
+      drawTrack(stage.querySelector('#grCanvas'));
     }
 
     function render() {
-      if (!host || !s) return;
-      const { stats, body } = createSimpleStage(host, '🏎️ Đua bóng ma', start);
-      stats.textContent = `⏱️ ${s.left}s · 🚗 Khoảng cách: ${s.gap}m · ⭐ Điểm: ${s.score}`;
-
-      if (s.left <= 0) {
-        body.innerHTML = `<div class="mg-modal" style="margin:auto"><h2>${s.gap >= 0 ? '🏆 Vượt bóng ma!' : '👻 Bóng ma bắt kịp!'}</h2><div>Điểm: <b>${s.score}</b> · Chênh lệch: <b>${s.gap}m</b></div><button type="button" class="primary" id="grRetry">Đua lại</button></div>`;
-        body.querySelector('#grRetry').onclick = start;
-        return;
-      }
-
-      body.innerHTML = `
-        <div style="text-align:center">
-          <div class="sub">Chọn đúng nghĩa tiếng Việt để tăng tốc</div>
-          <div style="font-size:28px;font-weight:800;margin-top:4px">${s.q.target.word}</div>
-          <div class="sub">${s.q.target.ipa || ''}</div>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-          ${s.q.opts.map((o, i) => `<button type="button" class="mg-mode-btn" data-ans="${encodeURIComponent(o.meaning)}"><b>${i + 1}.</b> ${o.meaning}</button>`).join('')}
-        </div>
-      `;
-      body.querySelectorAll('[data-ans]').forEach((btn) => {
-        btn.onclick = () => {
-          const picked = decodeURIComponent(btn.dataset.ans);
-          if (picked === s.q.target.meaning) {
-            s.score += 12;
-            s.gap += 15;
-            beep('hit', true);
-          } else {
-            s.gap -= 10;
-            beep('miss', true);
-          }
-          s.q = makeQuestion(s.pool);
-          render();
-        };
-      });
+      if (!host) return;
+      injectStyle();
+      ensureStyle();
+      const shell = document.createElement('div');
+      shell.className = 'mg-shell';
+      if (state && (state.running || state.finished)) renderRace(shell);
+      else renderLobby(shell);
+      host.replaceChildren(shell);
+      attachBgButton(shell);
+      applyThemeNow();
     }
 
-    function start() {
-      stop();
-      const pool = flattenPool(true);
-      s = { pool, left: 45, gap: 0, score: 0, q: makeQuestion(pool) };
-      render();
-      timer = setInterval(() => {
-        if (!s) return;
-        s.left -= 1;
-        if (s.left <= 0) { s.left = 0; stop(); }
+    return {
+      mount(el) {
+        host = el;
+        state = null;
         render();
-      }, 1000);
-    }
-
-    return { mount(el) { host = el; start(); }, unmount() { stop(); s = null; host = null; } };
+      },
+      unmount() {
+        stopLoop();
+        detachKeys();
+        state = null;
+        host = null;
+      }
+    };
   })();
 
   // === 3. NỐI CHỮ ===
