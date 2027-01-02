@@ -1215,7 +1215,7 @@ document.body.appendChild(sAuth);
 </script>
 <script src="vocab.js"></script>
 <script src="minigames.js"></script>
-<script src="basics_module.js" defer></script>
+<script type="module" src="basics_module.js"></script>
 <script>
 document.addEventListener('click', (e) => {
   if (e.target?.closest('#openVocabBtn') && typeof goTo === 'function') goTo('vocab');
