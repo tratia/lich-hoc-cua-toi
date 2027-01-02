@@ -1309,6 +1309,7 @@ document.addEventListener('click', (e) => {
       'Đua bóng ma': window.GhostRacingGame,
       'Nối chữ': window.WordLinkGame,
       'Căn bản': window.BasicsHub,
+
     };
     const mod = gameMap[gameName] || window.CatCatcherGame;
 
@@ -1430,7 +1431,8 @@ document.addEventListener('click', (e) => {
 
     const sub = document.createElement('div');
     sub.className = 'nav-sub';
-    for (const [id, label] of [['hub','🏠 Tổng quan & Bộ từ'],['progress','📈 Tiến độ SRS'],['minigame','🎮 Minigame']]){
+    for (const [id, label] of [['hub','🏠 Tổng quan & Bộ từ'],['progress','📈 Tiến độ SRS'],['minigame','🎮 Minigame'],['basics','📘 Căn bản']
+]){
       const sb = document.createElement('button');
       sb.type = 'button';
       sb.textContent = label;
@@ -2008,11 +2010,19 @@ document.addEventListener('click', (e) => {
       const subTab = typeof window.vocabSubTab === 'function' ? window.vocabSubTab() : 'hub';
       const isVocab = (typeof page !== 'undefined' && page === 'vocab') || location.hash === '#vocab';
       const view = $('view');
-      if (isVocab && view && subTab !== 'hub'){
-        const store = loadVocabStore();
-        const node = subTab === 'progress' ? renderProgressView(store) : renderMinigameView(store);
-        view.replaceChildren(node);
+          if (isVocab && view && subTab !== 'hub'){
+      if (subTab === 'basics'){
+        window.BasicsHub?.mount?.(view);
+        return res;
       }
+      window.BasicsHub?.unmount?.();
+      const store = loadVocabStore();
+      const node = subTab === 'progress' ? renderProgressView(store) : renderMinigameView(store);
+      view.replaceChildren(node);
+    } else {
+      window.BasicsHub?.unmount?.();
+    }
+
       return res;
     };
   }
