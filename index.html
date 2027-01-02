@@ -1219,4 +1219,108 @@ document.addEventListener('click', (e) => {
   if (e.target?.closest('#openVocabBtn') && typeof goTo === 'function') goTo('vocab');
 });
 </script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const VOCAB_KEY = 'lichhoc-vocab-v1';
+
+  const st = document.createElement('style');
+  st.id = 'ui-v2-tree-css';
+  st.textContent = `
+    .nav-group-title{font:800 11px/1.2 var(--fb);text-transform:uppercase;letter-spacing:.04em;color:var(--soft);padding:10px 10px 4px;user-select:none}
+    .nav-sub{display:flex;flex-direction:column;gap:4px;margin:2px 0 6px 10px;padding-left:8px;border-left:2px solid var(--line)}
+    .nav-sub button{min-height:36px;padding:6px 10px;font-size:13px;opacity:.92}
+    .nav-badge{margin-left:auto;background:var(--accent);color:var(--ink);border:1.5px solid var(--line);border-radius:999px;padding:0 7px;font-size:11px;font-weight:800;line-height:18px}
+    @media (max-width:919px){.nav-group-title,.nav-sub{display:none!important}}
+  `;
+  document.head.appendChild(st);
+
+  function getDueVocabCount(){
+    try{
+      const raw = JSON.parse(localStorage.getItem(VOCAB_KEY) || 'null');
+      const decks = Array.isArray(raw?.decks) ? raw.decks : [];
+      const now = Date.now();
+      let due = 0;
+      for(const d of decks){
+        for(const c of (d.cards || [])){
+          const r = c.srs?.due ?? c.due ?? 0;
+          if(!r || r <= now) due++;
+        }
+      }
+      return due;
+    }catch(e){ return 0; }
+  }
+
+  let vocabSub = 'hub';
+  window.vocabSubTab = () => vocabSub;
+  window.setVocabSubTab = (tab) => {
+    vocabSub = tab;
+    if (typeof goTo === 'function') goTo('vocab');
+  };
+
+  function rebuildNav(){
+    const nav = $('nav');
+    if (!nav || typeof PAGES === 'undefined' || typeof goTo !== 'function') return;
+
+    const curPage = (typeof page !== 'undefined') ? page : (location.hash.slice(1) || 'dashboard');
+    const dueCount = getDueVocabCount();
+    const groups = [
+      { title: 'Học tập', keys: ['dashboard', 'planner', 'school', 'deadline'] },
+      { title: 'Quản lý',  keys: ['backlog', 'courses', 'bunny', 'stats'] }
+    ];
+    const frag = document.createDocumentFragment();
+
+    for (const g of groups){
+      frag.appendChild(Object.assign(document.createElement('div'), { className: 'nav-group-title', textContent: g.title }));
+      for (const k of g.keys){
+        if (!PAGES[k]) continue;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = PAGES[k][0];
+        if (k === curPage) b.setAttribute('aria-current', 'page');
+        b.onclick = () => goTo(k);
+        frag.appendChild(b);
+      }
+    }
+
+    frag.appendChild(Object.assign(document.createElement('div'), { className: 'nav-group-title', textContent: 'Từ vựng' }));
+    const vBtn = document.createElement('button');
+    vBtn.type = 'button';
+    vBtn.style.cssText = 'display:flex;align-items:center;gap:6px';
+    vBtn.append(document.createTextNode('📚 Từ vựng'));
+    if (dueCount > 0){
+      vBtn.appendChild(Object.assign(document.createElement('span'), { className: 'nav-badge', textContent: String(dueCount) }));
+    }
+    if (curPage === 'vocab') vBtn.setAttribute('aria-current', 'page');
+    vBtn.onclick = () => { vocabSub = 'hub'; goTo('vocab'); };
+    frag.appendChild(vBtn);
+
+    const sub = document.createElement('div');
+    sub.className = 'nav-sub';
+    for (const [id, label] of [['hub','🏠 Tổng quan & Bộ từ'],['progress','📈 Tiến độ SRS'],['minigame','🎮 Minigame']]){
+      const sb = document.createElement('button');
+      sb.type = 'button';
+      sb.textContent = label;
+      if (curPage === 'vocab' && vocabSub === id) sb.setAttribute('aria-current', 'page');
+      sb.onclick = () => { vocabSub = id; goTo('vocab'); };
+      sub.appendChild(sb);
+    }
+    frag.appendChild(sub);
+    nav.replaceChildren(frag);
+  }
+
+  if (typeof window.render === 'function'){
+    const origRender = window.render;
+    window.render = function(...args){
+      const res = origRender.apply(this, args);
+      rebuildNav();
+      return res;
+    };
+  }
+  window.addEventListener('storage', (e) => { if (e.key === VOCAB_KEY) rebuildNav(); });
+  rebuildNav();
+})();
+</script>
+
 </body></html>
