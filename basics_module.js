@@ -2,117 +2,167 @@ const BASE = "https://www.languageguide.org";
 
 const LG_DATA = [
   {
-    icon: "edit_note",
-    title: "Writing (Viết)",
+    icon: "schedule",
+    title: "Time (Thời gian)",
     items: [
-      ["Alphabet (Bảng chữ cái)", "/tieng-anh-my/tu-vung/bang-chu-cai/"],
-      ["Punctuation (Dấu chấm câu)", "/tieng-anh-my/tu-vung/dau-cham-cau/"],
-      ["Writing (Viết)", "/tieng-anh-my/tu-vung/viet/"]
-    ]
-  },
-  {
-    icon: "school",
-    title: "Education & Science (Giáo dục & khoa học)",
-    items: [
-      ["School (Trường học)", "/tieng-anh-my/tu-vung/truong-hoc/"],
-      ["School Supplies (Dụng cụ học tập)", "/tieng-anh-my/tu-vung/dung-cu-hoc-tap/"],
-      ["Science (Khoa học)", "/tieng-anh-my/tu-vung/khoa-hoc/"],
-      ["Space (Vũ trụ)", "/tieng-anh-my/tu-vung/vu-tru/"]
+      ["Time (Thời gian)", "/tieng-anh-my/tu-vung/thoi-gian/"],
+      ["Telling Time (Cách nói giờ)", "/tieng-anh-my/tu-vung/cach-noi-gio/"]
     ]
   }
-  // Giữ nguyên các nhóm còn lại từ bản trước
+  // Giữ nguyên các nhóm còn lại của bạn
 ];
 
-function ensureBasicsStyles() {
-  if (document.getElementById("basics-module-style")) return;
-  const style = document.createElement("style");
-  style.id = "basics-module-style";
-  style.textContent = `
-    .lg-vocab-wrap { --bg:#fff; --card:#f8fafc; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --accent:#2563eb; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:16px; padding:16px; }
-    .lg-vocab-wrap[data-theme="dark"] { --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --border:#334155; --accent:#60a5fa; }
-    .lg-vocab-top { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:14px; }
-    .lg-vocab-search { flex:1 1 220px; display:flex; align-items:center; gap:8px; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:8px 12px; }
-    .lg-vocab-search input { width:100%; border:0; outline:0; background:transparent; color:var(--text); font-size:14px; }
-    .lg-vocab-actions { display:flex; gap:8px; align-items:center; }
-    .lg-vocab-btn { border:1px solid var(--border); background:var(--card); color:var(--text); border-radius:10px; padding:8px 12px; font-size:13px; cursor:pointer; text-decoration:none; }
-    .lg-vocab-groups { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
-    .lg-group { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; }
-    .lg-group h3 { margin:0 0 8px; font-size:14px; display:flex; align-items:center; gap:6px; }
-    .lg-links { display:flex; flex-wrap:wrap; gap:6px; }
-    .lg-link { font-size:12.5px; padding:5px 9px; border-radius:8px; background:var(--bg); border:1px solid var(--border); color:var(--text); text-decoration:none; }
-    .lg-link:hover { border-color:var(--accent); color:var(--accent); }
-    .lg-muted { color:var(--muted); font-size:12px; }
-  `;
-  document.head.appendChild(style);
+const NUM_WORDS = [
+  "twelve", "one", "two", "three", "four", "five",
+  "six", "seven", "eight", "nine", "ten", "eleven", "twelve"
+];
+
+export function formatEnglishTime(hour24, minute) {
+  const m = ((minute % 60) + 60) % 60;
+  const h12 = hour24 % 12;
+  const curr = NUM_WORDS[h12 === 0 ? 12 : h12];
+  const next = NUM_WORDS[(h12 + 1) % 12 === 0 ? 12 : (h12 + 1) % 12];
+
+  if (m === 0) return `${curr} o'clock`;
+  if (m === 15) return `a quarter past ${curr}`;
+  if (m === 30) return `half past ${curr}`;
+  if (m === 45) return `a quarter to ${next}`;
+  if (m < 30) return `${m} ${m === 1 ? "minute" : "minutes"} past ${curr}`;
+  const rem = 60 - m;
+  return `${rem} ${rem === 1 ? "minute" : "minutes"} to ${next}`;
 }
 
-export function mountBasicsModule(container, { theme = "light" } = {}) {
+export function mountClockTrainer(container, { hour = 10, minute = 15 } = {}) {
   if (!container) return;
-  ensureBasicsStyles();
+  let h = ((hour % 24) + 24) % 24;
+  let m = ((minute % 60) + 60) % 60;
+  let dragging = null; // "hour" | "minute" | null
 
   container.innerHTML = `
-    <section class="lg-vocab-wrap" data-theme="${theme}">
-      <div class="lg-vocab-top">
-        <div class="lg-vocab-search">
-          <span class="material-symbols-outlined" aria-hidden="true">search</span>
-          <input type="search" placeholder="Lọc chủ đề từ vựng..." />
-          <span class="lg-muted" data-count></span>
+    <div class="lg-clock-box" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:center;background:var(--card,#f8fafc);border:1px solid var(--border,#e2e8f0);border-radius:14px;padding:14px;">
+      <div style="display:flex;justify-content:center;">
+        <svg viewBox="-110 -110 220 220" width="210" height="210" style="touch-action:none;user-select:none;">
+          <circle r="100" fill="var(--bg,#fff)" stroke="currentColor" stroke-width="3" />
+          <g data-ticks></g>
+          <line data-hand-hour x1="0" y1="0" x2="0" y2="-52" stroke="currentColor" stroke-width="6" stroke-linecap="round" style="cursor:grab;" />
+          <line data-hand-min x1="0" y1="0" x2="0" y2="-80" stroke="#2563eb" stroke-width="4" stroke-linecap="round" style="cursor:grab;" />
+          <circle r="6" fill="#2563eb" />
+        </svg>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:26px;font-weight:700;letter-spacing:1px;" data-digital></div>
+        <div style="font-size:15px;color:#2563eb;font-weight:600;" data-en-read></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button type="button" class="lg-vocab-btn" data-step="-5">-5 phút</button>
+          <button type="button" class="lg-vocab-btn" data-step="5">+5 phút</button>
+          <button type="button" class="lg-vocab-btn" data-random>Giờ ngẫu nhiên</button>
+          <button type="button" class="lg-vocab-btn" data-speak>Đọc to</button>
         </div>
-        <div class="lg-vocab-actions">
-          <button type="button" class="lg-vocab-btn" data-theme-toggle>Đổi nền</button>
-          <a class="lg-vocab-btn" href="https://www.languageguide.org/user/review.jsp?target=vi" target="_blank" rel="noopener noreferrer">Ôn tập</a>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input type="time" data-time-input style="padding:6px 8px;border-radius:8px;border:1px solid var(--border,#cbd5e1);background:var(--bg,#fff);color:inherit;" />
+          <a class="lg-vocab-btn" href="${BASE}/tieng-anh-my/tu-vung/cach-noi-gio/" target="_blank" rel="noopener noreferrer">Trang gốc</a>
         </div>
       </div>
-      <div class="lg-vocab-groups" data-groups></div>
-    </section>
+    </div>
   `;
 
-  const wrap = container.querySelector(".lg-vocab-wrap");
-  const groupsEl = container.querySelector("[data-groups]");
-  const inputEl = container.querySelector("input");
-  const countEl = container.querySelector("[data-count]");
+  const svg = container.querySelector("svg");
+  const ticksEl = container.querySelector("[data-ticks]");
+  const hourHand = container.querySelector("[data-hand-hour]");
+  const minHand = container.querySelector("[data-hand-min]");
+  const digitalEl = container.querySelector("[data-digital]");
+  const enReadEl = container.querySelector("[data-en-read]");
+  const timeInput = container.querySelector("[data-time-input]");
 
-  const render = (q = "") => {
-    const key = q.trim().toLowerCase();
-    let shown = 0;
-    let total = 0;
-    groupsEl.innerHTML = "";
+  for (let i = 0; i < 60; i++) {
+    const angle = (i * 6 * Math.PI) / 180;
+    const isHour = i % 5 === 0;
+    const r1 = isHour ? 82 : 90;
+    const r2 = 96;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", (Math.sin(angle) * r1).toFixed(2));
+    line.setAttribute("y1", (-Math.cos(angle) * r1).toFixed(2));
+    line.setAttribute("x2", (Math.sin(angle) * r2).toFixed(2));
+    line.setAttribute("y2", (-Math.cos(angle) * r2).toFixed(2));
+    line.setAttribute("stroke", "currentColor");
+    line.setAttribute("stroke-width", isHour ? "2.5" : "1");
+    ticksEl.appendChild(line);
+  }
 
-    LG_DATA.forEach((group) => {
-      const matched = group.items.filter(
-        ([label]) => !key || group.title.toLowerCase().includes(key) || label.toLowerCase().includes(key)
-      );
-      total += group.items.length;
-      if (!matched.length) return;
-      shown += matched.length;
+  const sync = () => {
+    const hAngle = ((h % 12) + m / 60) * 30;
+    const mAngle = m * 6;
+    hourHand.setAttribute("transform", `rotate(${hAngle})`);
+    minHand.setAttribute("transform", `rotate(${mAngle})`);
 
-      const card = document.createElement("div");
-      card.className = "lg-group";
-      card.innerHTML = `<h3><span class="material-symbols-outlined" aria-hidden="true">${group.icon}</span>${group.title}</h3>`;
-
-      const links = document.createElement("div");
-      links.className = "lg-links";
-      matched.forEach(([label, path]) => {
-        const a = document.createElement("a");
-        a.className = "lg-link";
-        a.href = BASE + path;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.textContent = label;
-        links.appendChild(a);
-      });
-
-      card.appendChild(links);
-      groupsEl.appendChild(card);
-    });
-
-    countEl.textContent = `${shown}/${total} chủ đề`;
+    const hh = String(h).padStart(2, "0");
+    const mm = String(m).padStart(2, "0");
+    digitalEl.textContent = `${hh}:${mm}`;
+    timeInput.value = `${hh}:${mm}`;
+    enReadEl.textContent = formatEnglishTime(h, m);
   };
 
-  inputEl.addEventListener("input", (e) => render(e.target.value));
-  container.querySelector("[data-theme-toggle]").addEventListener("click", () => {
-    wrap.dataset.theme = wrap.dataset.theme === "dark" ? "light" : "dark";
+  const angleFromEvent = (e) => {
+    const rect = svg.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const deg = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI + 90;
+    return (deg + 360) % 360;
+  };
+
+  hourHand.addEventListener("pointerdown", (e) => { dragging = "hour"; svg.setPointerCapture(e.pointerId); });
+  minHand.addEventListener("pointerdown", (e) => { dragging = "minute"; svg.setPointerCapture(e.pointerId); });
+
+  svg.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const deg = angleFromEvent(e);
+    if (dragging === "minute") {
+      m = Math.round(deg / 6) % 60;
+    } else {
+      const hourSlot = Math.floor(deg / 30) % 12;
+      const isPM = h >= 12;
+      h = (hourSlot === 0 ? 0 : hourSlot) + (isPM ? 12 : 0);
+    }
+    sync();
   });
 
-  render();
+  const stopDrag = () => { dragging = null; };
+  svg.addEventListener("pointerup", stopDrag);
+  svg.addEventListener("pointercancel", stopDrag);
+
+  container.querySelectorAll("[data-step]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const delta = Number(btn.dataset.step);
+      const total = (h * 60 + m + delta + 1440) % 1440;
+      h = Math.floor(total / 60);
+      m = total % 60;
+      sync();
+    });
+  });
+
+  container.querySelector("[data-random]").addEventListener("click", () => {
+    h = Math.floor(Math.random() * 24);
+    m = Math.floor(Math.random() * 12) * 5;
+    sync();
+  });
+
+  container.querySelector("[data-speak]").addEventListener("click", () => {
+    if (!("speechSynthesis" in window)) return;
+    const utter = new SpeechSynthesisUtterance(formatEnglishTime(h, m));
+    utter.lang = "en-US";
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utter);
+  });
+
+  timeInput.addEventListener("change", () => {
+    if (!timeInput.value) return;
+    const [nh, nm] = timeInput.value.split(":").map(Number);
+    if (!Number.isNaN(nh) && !Number.isNaN(nm)) {
+      h = nh;
+      m = nm;
+      sync();
+    }
+  });
+
+  sync();
 }
