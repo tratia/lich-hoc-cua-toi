@@ -1025,11 +1025,11 @@
       sound: true
     };
 
-    const TOWERS = [
-      { id: 'cat',   name: 'Mèo thuyền trưởng', skill: 'Bong bóng nước', src: 'assets/bd-cat.webp',  fallback: '🐱' },
-      { id: 'otter', name: 'Rái cá kỹ sư',      skill: 'Tia sao',        src: 'assets/bd-otter.webp', fallback: '🦦' },
-      { id: 'frog',  name: 'Ếch pháp sư',       skill: 'Cầu nước',       src: 'assets/bd-frog.webp', fallback: '🐸' }
-    ];
+  const TOWERS = [
+  { id: 'cat',   name: 'Mèo thuyền trưởng', skill: 'Bong bóng nước', src: '2image.webp', fallback: '🐱' },
+  { id: 'otter', name: 'Rái cá kỹ sư',      skill: 'Tia sao',        src: '3image.webp', fallback: '🦦' },
+  { id: 'frog',  name: 'Ếch pháp sư',       skill: 'Cầu nước',       src: 'image.webp', fallback: '🐸' }
+];
 
     const towerImgs = {};
     for (const t of TOWERS) {
